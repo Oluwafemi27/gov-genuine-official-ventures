@@ -1,0 +1,34 @@
+# GOV deployment
+
+GOV is deployed as a static frontend plus an Azure Functions API. The API persists one tenant document per school in Azure Cosmos DB, stores uploaded media in Azure Blob Storage, and serves public assets through Azure Front Door/CDN.
+
+## Required Azure resources
+
+1. Storage account with Blob container `gov-assets`.
+2. Cosmos DB for NoSQL account with database `gov` and container `schools`, partition key `/id`.
+3. Azure Function App running Node.js 20 on Linux.
+4. Azure Front Door Standard/Premium profile with the Function App as the API origin and the Storage static endpoint as the asset origin. Route `/api/*` to Functions and `/assets/*` to Blob Storage; enable HTTPS and caching only for immutable asset paths.
+5. Application Insights connection string for Function App telemetry.
+
+## Required secrets
+
+Copy `local.settings.sample.json` to a local-only settings file or configure the same names as Function App application settings. Never commit real keys. `CLERK_SECRET_KEY`, `PAYSTACK_SECRET_KEY`, and `COSMOS_KEY` are server-only. Only the Clerk publishable key and Paystack public key may be exposed to the browser.
+
+## Clerk
+
+Create a Clerk application, configure the production origins and redirect URLs, and set `CLERK_OWNER_USER_IDS` to the user IDs allowed to access the platform-owner administration endpoints. School owners and teachers are represented by Clerk users; school membership is stored in the school document and checked server-side.
+
+## Paystack
+
+Set the Paystack webhook URL to `https://<cdn-host>/api/paystack/webhook`. The webhook handler validates the `x-paystack-signature` HMAC before recording a paid result-access transaction. Browser checkout is initialized by the API; no secret key is sent to the client.
+
+## Local run
+
+```bash
+npm install
+cp local.settings.sample.json local.settings.json
+npm test
+func start
+```
+
+Use a real Clerk development publishable key and an API origin in the frontend configuration when testing authenticated flows. Start from an empty database: the previous browser mock data is intentionally not migrated.

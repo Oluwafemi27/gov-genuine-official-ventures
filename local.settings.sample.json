@@ -1,0 +1,23 @@
+{
+  "IsEncrypted": false,
+  "Values": {
+    "AzureWebJobsStorage": "UseDevelopmentStorage=true",
+    "FUNCTIONS_WORKER_RUNTIME": "node",
+    "COSMOS_ENDPOINT": "",
+    "COSMOS_KEY": "",
+    "COSMOS_DATABASE": "gov",
+    "COSMOS_CONTAINER": "schools",
+    "CLERK_SECRET_KEY": "",
+    "CLERK_PUBLISHABLE_KEY": "",
+    "CLERK_OWNER_USER_IDS": "",
+    "PAYSTACK_SECRET_KEY": "",
+    "PAYSTACK_PUBLIC_KEY": "",
+    "PAYSTACK_CURRENCY": "NGN",
+    "SENTRY_DSN": "",
+    "SENTRY_ENVIRONMENT": "development",
+    "BLOB_STORAGE_CONNECTION_STRING": "",
+    "BLOB_CONTAINER": "gov-assets",
+    "CDN_BASE_URL": "",
+    "APP_ORIGIN": "http://localhost:7071"
+  }
+}
