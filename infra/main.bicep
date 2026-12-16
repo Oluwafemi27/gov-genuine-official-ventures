@@ -6,9 +6,10 @@ param storageAccountName string
 param cdnProfileName string = '${appName}-cdn'
 param cdnEndpointName string = '${appName}-assets'
 param appOrigin string = ''
-@secure()
-param clerkSecretKey string = ''
-param clerkOwnerUserIds string = ''
+param entraIssuer string = ''
+param entraAudience string = ''
+param entraJwksUri string = ''
+param entraOwnerUserIds string = ''
 @secure()
 param paystackSecretKey string = ''
 param paystackCurrency string = 'NGN'
@@ -107,8 +108,10 @@ resource functionApp 'Microsoft.Web/sites@2023-12-01' = {
         { name: 'BLOB_CONTAINER', value: 'gov-assets' }
         { name: 'CDN_BASE_URL', value: 'https://${cdnEndpoint.properties.hostName}/assets' }
         { name: 'APP_ORIGIN', value: appOrigin }
-        { name: 'CLERK_SECRET_KEY', value: clerkSecretKey }
-        { name: 'CLERK_OWNER_USER_IDS', value: clerkOwnerUserIds }
+        { name: 'ENTRA_ISSUER', value: entraIssuer }
+        { name: 'ENTRA_AUDIENCE', value: entraAudience }
+        { name: 'ENTRA_JWKS_URI', value: entraJwksUri }
+        { name: 'ENTRA_OWNER_USER_IDS', value: entraOwnerUserIds }
         { name: 'PAYSTACK_SECRET_KEY', value: paystackSecretKey }
         { name: 'PAYSTACK_CURRENCY', value: paystackCurrency }
         { name: 'SENTRY_DSN', value: sentryDsn }

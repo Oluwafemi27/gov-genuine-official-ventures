@@ -8,12 +8,14 @@
     "test": "node --check api/index.js",
     "deploy": "func azure functionapp publish ${AZURE_FUNCTION_APP_NAME}"
   },
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "dependencies": {
     "@azure/cosmos": "^4.2.0",
     "@azure/functions": "^4.5.0",
     "@azure/storage-blob": "^12.26.0",
-    "@clerk/backend": "^2.7.0",
-    "@sentry/node": "^9.14.0"
+    "@sentry/node": "^9.14.0",
+    "jose": "^6.1.0"
   }
 }

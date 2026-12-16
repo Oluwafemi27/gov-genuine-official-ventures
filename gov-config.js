@@ -1,4 +1,8 @@
 window.GOV_CONFIG = {
   apiBase: '/api',
-  clerkPublishableKey: ''
+  entraClientId: '',
+  entraAuthority: '',
+  entraKnownAuthority: '',
+  entraRedirectUri: window.location.origin + '/',
+  entraPostLogoutRedirectUri: window.location.origin + '/'
 };

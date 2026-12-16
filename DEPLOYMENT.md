@@ -14,11 +14,13 @@ The cost-minimal baseline is Azure Functions Linux Consumption (`Y1`) plus Cosmo
 
 ## Required secrets
 
-Copy `local.settings.sample.json` to a local-only settings file or configure the same names as Function App application settings. Never commit real keys. `CLERK_SECRET_KEY`, `PAYSTACK_SECRET_KEY`, and `COSMOS_KEY` are server-only. Only the Clerk publishable key and Paystack public key may be exposed to the browser.
+Copy `local.settings.sample.json` to a local-only settings file or configure the same names as Function App application settings. Never commit real keys. `COSMOS_KEY`, `PAYSTACK_SECRET_KEY`, `BLOB_STORAGE_CONNECTION_STRING`, and `SENTRY_DSN` are server-only. Entra client configuration is public browser metadata; its signing keys remain Microsoft-managed.
 
-## Clerk
+## Microsoft Entra External ID
 
-Create a Clerk application, configure the production origins and redirect URLs, and set `CLERK_OWNER_USER_IDS` to the user IDs allowed to access the platform-owner administration endpoints. School owners and teachers are represented by Clerk users; school membership is stored in the school document and checked server-side.
+Create an External ID customer tenant and a single-page application registration. Enable the email/password sign-in method and any required supported social identity providers. Add the Front Door origin plus `http://localhost:7071/` as SPA redirect URIs, and configure the same values in `gov-config.js`. Do not implement password handling in the Function App. The browser uses MSAL; the API validates access tokens against the tenant issuer and JWKS endpoint.
+
+Set `ENTRA_OWNER_USER_IDS` to comma-separated Entra `oid` values allowed to use platform administration endpoints. School ownership and membership are checked server-side using the Entra stable identifier (`oid`/`sub`) stored as `entraUserId`. Phone/SMS is not used as a first-factor flow because Entra External ID does not provide free SMS-first authentication.
 
 ## Paystack
 
@@ -33,7 +35,7 @@ npm test
 func start
 ```
 
-Set the public Clerk publishable key in `gov-config.js`; keep the Clerk secret, Paystack secret, Cosmos key, Blob connection string, and Sentry DSN in Function App settings only. The public school URL format is `https://<frontend-host>/?school=<school-id>#site`; the anonymous API exposes only published school content, while result transcripts require a server-verified paid PIN. Deploy `infra/main.bicep` with `appOrigin`, `clerkSecretKey`, `clerkOwnerUserIds`, `paystackSecretKey`, and `sentryDsn` parameters. After provisioning, upload the repository frontend files to the storage account's `$web` container and keep `apiBase` set to `/api`; the Front Door default domain becomes the frontend host. Start from an empty database: the previous browser mock data is intentionally not migrated.
+Set the public Entra values (`entraClientId`, `entraAuthority`, and redirect URIs) in `gov-config.js`; keep Paystack secret, Cosmos key, Blob connection string, and Sentry DSN in Function App settings only. The public school URL format is `https://<frontend-host>/?school=<school-id>#site`; the anonymous API exposes only published school content, while result transcripts require a server-verified paid PIN. Deploy `infra/main.bicep` with `appOrigin`, `entraIssuer`, `entraAudience`, `entraJwksUri`, `entraOwnerUserIds`, `paystackSecretKey`, and `sentryDsn` parameters. After provisioning, upload the repository frontend files to the storage account's `$web` container and keep `apiBase` set to `/api`; the Front Door default domain becomes the frontend host. Start from an empty database: the previous browser mock data is intentionally not migrated.
 
 ## Environment variables
 
@@ -41,9 +43,10 @@ For Azure Functions, configure these as Function App application settings. If us
 
 | Variable | Exposure | Purpose |
 | --- | --- | --- |
-| `CLERK_SECRET_KEY` | Server-only | Verifies Clerk sessions. |
-| `CLERK_PUBLISHABLE_KEY` | Public/browser | Clerk frontend key; place the value in `gov-config.js` as `clerkPublishableKey`. |
-| `CLERK_OWNER_USER_IDS` | Server-only | Comma-separated owner user IDs allowed to use platform administration endpoints. |
+| `ENTRA_ISSUER` | Server-only | Exact issuer URL accepted for Entra access tokens. |
+| `ENTRA_AUDIENCE` | Server-only | API audience, normally the Entra application client ID. |
+| `ENTRA_JWKS_URI` | Server-only | Entra tenant JSON Web Key Set endpoint. |
+| `ENTRA_OWNER_USER_IDS` | Server-only | Comma-separated Entra `oid` values allowed to use platform administration endpoints. |
 | `PAYSTACK_SECRET_KEY` | Server-only | Initializes transactions and validates webhook signatures. |
 | `PAYSTACK_PUBLIC_KEY` | Public/browser, optional | Paystack public key if a direct browser Paystack integration is added; the current frontend initializes checkout through the API. |
 | `PAYSTACK_CURRENCY` | Non-secret | Defaults to `NGN`. |

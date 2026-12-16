@@ -1,44 +1,49 @@
-/* GOV production integration layer. The existing visual UI stays in index.html. */
+/* GOV production integration layer. Authentication is Microsoft Entra External ID via MSAL. */
 (() => {
   const config = window.GOV_CONFIG || {};
   const apiBase = String(config.apiBase || '/api').replace(/\/$/, '');
-  let clerk, flow = "signIn";
-  const getClerk = async () => {
-    if (!config.clerkPublishableKey || !window.Clerk) return null;
-    if (!clerk) { clerk = window.Clerk; await clerk.load({ publishableKey: config.clerkPublishableKey }); }
-    return clerk;
-  };
+  let client;
+  function getClient() {
+    if (client) return client;
+    if (!window.msal?.PublicClientApplication || !config.entraClientId || !config.entraAuthority) return null;
+    client = new window.msal.PublicClientApplication({
+      auth: {
+        clientId: config.entraClientId,
+        authority: config.entraAuthority,
+        knownAuthorities: config.entraKnownAuthority ? [config.entraKnownAuthority] : undefined,
+        redirectUri: config.entraRedirectUri || window.location.origin + '/',
+        postLogoutRedirectUri: config.entraPostLogoutRedirectUri || window.location.origin + '/'
+      },
+      cache: { cacheLocation: 'sessionStorage', storeAuthStateInCookie: false }
+    });
+    return client;
+  }
+  async function account() {
+    const c = getClient();
+    if (!c) return null;
+    await c.initialize();
+    return c.getActiveAccount() || c.getAllAccounts()[0] || null;
+  }
   window.GOVAuth = {
-    async start() { const c = await getClerk(); return c?.session || null; },
-    async token() { const session = await this.start(); return session ? session.getToken() : null; },
-    async signInPhone(phone) {
-      const c = await getClerk(); if (!c) throw new Error('Clerk is not configured');
-      flow = "signIn";
-      const signIn = await c.client.signIn.create({ identifier: `+${phone.replace(/^0/, '234')}` });
-      const factor = signIn.supportedFirstFactors?.find(x => x.strategy === 'phone_code');
-      if (!factor) throw new Error('This phone number is not enabled for SMS sign-in');
-      await c.client.signIn.prepareFirstFactor({ strategy: 'phone_code', phoneNumberId: factor.phoneNumberId });
-      return c.client.signIn;
+    async start() { const c = getClient(); const a = await account(); if (c && a) c.setActiveAccount(a); return a; },
+    async signIn() {
+      const c = getClient();
+      if (!c) throw new Error('Microsoft Entra login is not configured');
+      await c.initialize();
+      const result = await c.loginPopup({ scopes: ['openid', 'profile', 'email'] });
+      c.setActiveAccount(result.account);
+      return result.account;
     },
-    async signUpPhone(phone) {
-      const c = await getClerk(); if (!c) throw new Error('Clerk is not configured');
-      flow = "signUp";
-      const signUp = await c.client.signUp.create({ phoneNumber: `+${phone.replace(/^0/, '234')}` });
-      await c.client.signUp.preparePhoneNumberVerification();
-      return signUp;
+    async token() {
+      const c = getClient(), a = await account();
+      if (!c || !a) return null;
+      try { return (await c.acquireTokenSilent({ account: a, scopes: ['openid', 'profile', 'email'] })).accessToken; }
+      catch (error) { if (error instanceof window.msal.InteractionRequiredAuthError) { return (await c.acquireTokenPopup({ account: a, scopes: ['openid', 'profile', 'email'] })).accessToken; } throw error; }
     },
-    async verifyPhone(code) {
-      const c = await getClerk();
-      if (flow === "signUp") {
-        const result = await c.client.signUp.attemptPhoneNumberVerification({ code });
-        if (result.status !== "complete") throw new Error("The code could not be verified");
-        await c.setActive({ session: result.createdSessionId }); return c.session;
-      }
-      if (!c?.client.signIn) throw new Error("Sign-in has expired; request a new code");
-      const result = await c.client.signIn.attemptFirstFactor({ strategy: "phone_code", code });
-      if (result.status !== "complete") throw new Error("The code could not be verified");
-      await c.setActive({ session: result.createdSessionId }); return c.session;
-    }
+    async signOut() { const c = getClient(); if (c) { await c.initialize(); await c.logoutPopup({ account: await account() }); } },
+    async signInPhone() { return this.signIn(); },
+    async signUpPhone() { return this.signIn(); },
+    async verifyPhone() { return this.start(); }
   };
   window.GOVApi = async (path, options = {}) => {
     const token = await window.GOVAuth.token();

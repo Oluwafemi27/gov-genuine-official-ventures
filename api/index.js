@@ -1,7 +1,7 @@
 const { app } = require('@azure/functions');
 const { CosmosClient } = require('@azure/cosmos');
 const { BlobServiceClient, generateBlobSASQueryParameters, BlobSASPermissions, StorageSharedKeyCredential } = require('@azure/storage-blob');
-const { verifyToken } = require('@clerk/backend');
+const { createRemoteJWKSet, jwtVerify } = require('jose');
 const Sentry = require('@sentry/node');
 const crypto = require('crypto');
 
@@ -24,15 +24,32 @@ function getContainer() {
   }
   return cosmos;
 }
+let entraJwks;
+function entraConfig() {
+  const issuer = String(process.env.ENTRA_ISSUER || '').trim();
+  const audience = String(process.env.ENTRA_AUDIENCE || process.env.ENTRA_CLIENT_ID || '').trim();
+  const jwksUri = String(process.env.ENTRA_JWKS_URI || '').trim();
+  if (!issuer || !audience || !jwksUri) throw Object.assign(new Error('Entra authentication is not configured'), { statusCode: 503 });
+  return { issuer, audience, jwksUri };
+}
 async function auth(request, required = true) {
   const header = request.headers.get('authorization') || '';
   if (!header.startsWith('Bearer ')) { if (required) throw Object.assign(new Error('Authentication required'), { statusCode: 401 }); return null; }
-  return verifyToken(header.slice(7), { secretKey: process.env.CLERK_SECRET_KEY });
+  const { issuer, audience, jwksUri } = entraConfig();
+  if (!entraJwks || entraJwks._uri !== jwksUri) { entraJwks = createRemoteJWKSet(new URL(jwksUri)); entraJwks._uri = jwksUri; }
+  try {
+    const { payload } = await jwtVerify(header.slice(7), entraJwks, { issuer, audience });
+    const id = String(payload.oid || payload.sub || '').trim();
+    if (!id) throw new Error('Token has no stable user identifier');
+    return { ...payload, sub: id };
+  } catch (error) {
+    throw Object.assign(new Error('Invalid authentication token'), { statusCode: 401, cause: error });
+  }
 }
-function ownerAllowed(userId) { return String(process.env.CLERK_OWNER_USER_IDS || '').split(',').map(x => x.trim()).filter(Boolean).includes(String(userId)); }
+function ownerAllowed(userId) { return String(process.env.ENTRA_OWNER_USER_IDS || '').split(',').map(x => x.trim()).filter(Boolean).includes(String(userId)); }
 function memberIds(record) {
   const state = record?.state || {}, team = Array.isArray(state.team) ? state.team : [];
-  return new Set([record?.ownerId, state?.u?.clerkUserId, ...(state?.u?.teamMemberIds || []), ...team.flatMap(m => [m.clerkUserId, m.userId]).filter(Boolean)]);
+  return new Set([record?.ownerId, state?.u?.entraUserId, ...(state?.u?.teamMemberIds || []), ...team.flatMap(m => [m.entraUserId, m.userId]).filter(Boolean)]);
 }
 function canAccess(record, userId) { return Boolean(record && memberIds(record).has(String(userId))); }
 async function loadRecord(id) { try { return (await getContainer().item(id, id).read()).resource; } catch (e) { if (e.code === 404 || e.statusCode === 404) return null; throw e; } }
@@ -41,7 +58,7 @@ async function upsertDoc(doc) { return getContainer().items.upsert(doc).then(x =
 async function saveSchool(id, state, userId) {
   const existing = await loadRecord(id);
   if (existing && !canAccess(existing, userId)) throw Object.assign(new Error('Forbidden'), { statusCode: 403 });
-  const normalized = { ...state, u: { ...(state.u || {}), schoolId: state?.u?.schoolId || id, clerkUserId: state?.u?.clerkUserId || userId } };
+  const normalized = { ...state, u: { ...(state.u || {}), schoolId: state?.u?.schoolId || id, entraUserId: state?.u?.entraUserId || userId } };
   return upsertDoc({ id, type: 'school', ownerId: existing?.ownerId || userId, updatedAt: now(), version: (existing?.version || 0) + 1, state: normalized });
 }
 function paymentPin() { return String(crypto.randomInt(1000000000, 9999999999)); }
@@ -68,7 +85,7 @@ app.http('publicSchool', { methods: ['GET', 'OPTIONS'], authLevel: 'anonymous', 
     const id = safeId(request.query.get('schoolId')); if (!id) return withCors(json({ error: 'A school identifier is required' }, 400));
     const record = await loadRecord(id); if (!record) return withCors(json({ state: null }, 200));
     const state = record.state || {}, safeState = { ...state, u: { ...(state.u || {}) } };
-    for (const key of ['nin', 'bvn', 'phone', 'pmail', 'sig', 'stampImg', 'teamMemberIds', 'clerkUserId']) delete safeState.u[key];
+    for (const key of ['nin', 'bvn', 'phone', 'pmail', 'sig', 'stampImg', 'teamMemberIds', 'entraUserId']) delete safeState.u[key];
     safeState.classes = (state.classes || []).filter(c => c.pub).map(c => { const copy = { ...c }; for (const key of ['parent', 'sc', 'cm', 'aff', 'skill', 'height', 'weight', 'att', 'bill', 'readiness', 'promoted']) delete copy[key]; return copy; });
     safeState.team = (state.team || []).filter(m => m.joined).map(m => ({ n: m.n, sub: m.sub, bio: m.bio, pic: m.pic, joined: m.joined }));
     return withCors(json({ state: safeState, version: record.version }));
