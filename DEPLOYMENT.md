@@ -31,4 +31,4 @@ npm test
 func start
 ```
 
-Use a real Clerk development publishable key and an API origin in the frontend configuration when testing authenticated flows. Start from an empty database: the previous browser mock data is intentionally not migrated.
+Set the public Clerk publishable key in `gov-config.js`; keep the Clerk secret, Paystack secret, Cosmos key, Blob connection string, and Sentry DSN in Function App settings only. The public school URL format is `https://<frontend-host>/?school=<school-id>#site`; the anonymous API exposes only published school content, while result transcripts require a server-verified paid PIN. Deploy `infra/main.bicep` with `appOrigin`, `clerkSecretKey`, `clerkOwnerUserIds`, `paystackSecretKey`, and `sentryDsn` parameters. Start from an empty database: the previous browser mock data is intentionally not migrated.

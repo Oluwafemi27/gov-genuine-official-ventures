@@ -5,6 +5,16 @@ param cosmosAccountName string
 param storageAccountName string
 param cdnProfileName string = '${appName}-cdn'
 param cdnEndpointName string = '${appName}-assets'
+param appOrigin string = ''
+@secure()
+param clerkSecretKey string = ''
+param clerkOwnerUserIds string = ''
+@secure()
+param paystackSecretKey string = ''
+param paystackCurrency string = 'NGN'
+@secure()
+param sentryDsn string = ''
+param sentryEnvironment string = 'production'
 
 var functionPlanName = '${appName}-plan'
 var insightsName = '${appName}-insights'
@@ -85,6 +95,17 @@ resource functionApp 'Microsoft.Web/sites@2023-12-01' = {
         { name: 'COSMOS_ENDPOINT', value: cosmos.properties.documentEndpoint }
         { name: 'COSMOS_DATABASE', value: cosmosDatabaseName }
         { name: 'COSMOS_CONTAINER', value: cosmosContainerName }
+        { name: 'COSMOS_KEY', value: cosmos.listKeys().primaryMasterKey }
+        { name: 'BLOB_STORAGE_CONNECTION_STRING', value: 'DefaultEndpointsProtocol=https;AccountName=${storage.name};AccountKey=${storage.listKeys().keys[0].value};EndpointSuffix=core.windows.net' }
+        { name: 'BLOB_CONTAINER', value: 'gov-assets' }
+        { name: 'CDN_BASE_URL', value: 'https://${cdnEndpoint.properties.hostName}/assets' }
+        { name: 'APP_ORIGIN', value: appOrigin }
+        { name: 'CLERK_SECRET_KEY', value: clerkSecretKey }
+        { name: 'CLERK_OWNER_USER_IDS', value: clerkOwnerUserIds }
+        { name: 'PAYSTACK_SECRET_KEY', value: paystackSecretKey }
+        { name: 'PAYSTACK_CURRENCY', value: paystackCurrency }
+        { name: 'SENTRY_DSN', value: sentryDsn }
+        { name: 'SENTRY_ENVIRONMENT', value: sentryEnvironment }
         { name: 'APPLICATIONINSIGHTS_CONNECTION_STRING', value: insights.properties.ConnectionString }
       ]
     }
@@ -101,6 +122,40 @@ resource cdnEndpoint 'Microsoft.Cdn/profiles/afdEndpoints@2024-02-01' = {
   name: '${cdnProfile.name}/${cdnEndpointName}'
   location: 'global'
   properties: { enabledState: 'Enabled' }
+}
+
+
+
+resource apiOriginGroup 'Microsoft.Cdn/profiles/afdEndpoints/originGroups@2024-02-01' = {
+  name: '${cdnProfile.name}/${cdnEndpoint.name}/api'
+  properties: { loadBalancingSettings: { sampleSize: 4, successfulSamplesRequired: 2 } }
+}
+
+resource apiOrigin 'Microsoft.Cdn/profiles/afdEndpoints/originGroups/origins@2024-02-01' = {
+  name: '${apiOriginGroup.name}/function'
+  properties: { hostName: functionApp.properties.defaultHostName, originHostHeader: functionApp.properties.defaultHostName, httpPort: 80, httpsPort: 443, priority: 1, weight: 1000, enabledState: 'Enabled' }
+}
+
+resource assetOriginGroup 'Microsoft.Cdn/profiles/afdEndpoints/originGroups@2024-02-01' = {
+  name: '${cdnProfile.name}/${cdnEndpoint.name}/assets'
+  properties: { loadBalancingSettings: { sampleSize: 4, successfulSamplesRequired: 2 } }
+}
+
+resource assetOrigin 'Microsoft.Cdn/profiles/afdEndpoints/originGroups/origins@2024-02-01' = {
+  name: '${assetOriginGroup.name}/blob'
+  properties: { hostName: replace(replace(storage.properties.primaryEndpoints.blob, 'https://', ''), '/', ''), originHostHeader: replace(replace(storage.properties.primaryEndpoints.blob, 'https://', ''), '/', ''), originPath: '/gov-assets', httpPort: 80, httpsPort: 443, priority: 1, weight: 1000, enabledState: 'Enabled' }
+}
+
+resource apiRoute 'Microsoft.Cdn/profiles/afdEndpoints/routes@2024-02-01' = {
+  name: '${cdnEndpoint.name}/api'
+  dependsOn: [apiOrigin]
+  properties: { originGroup: { id: apiOriginGroup.id }, supportedProtocols: ['Https'], patternsToMatch: ['/api/*'], forwardingProtocol: 'HttpsOnly', linkToDefaultDomain: 'Enabled', httpsRedirect: 'Enabled' }
+}
+
+resource assetRoute 'Microsoft.Cdn/profiles/afdEndpoints/routes@2024-02-01' = {
+  name: '${cdnEndpoint.name}/assets'
+  dependsOn: [assetOrigin]
+  properties: { originGroup: { id: assetOriginGroup.id }, supportedProtocols: ['Https'], patternsToMatch: ['/assets/*'], forwardingProtocol: 'HttpsOnly', linkToDefaultDomain: 'Enabled', httpsRedirect: 'Enabled', cacheConfiguration: { queryStringCachingBehavior: 'IgnoreQueryString' } }
 }
 
 output functionAppHost string = functionApp.properties.defaultHostName
