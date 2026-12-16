@@ -27,9 +27,16 @@ resource storage 'Microsoft.Storage/storageAccounts@2023-05-01' = {
   sku: { name: 'Standard_LRS' }
   kind: 'StorageV2'
   properties: {
-    allowBlobPublicAccess: false
+    // The static website endpoint is the public frontend origin behind Front Door.
+    // API secrets and uploaded school assets remain server-side/private.
+    allowBlobPublicAccess: true
     minimumTlsVersion: 'TLS1_2'
     supportsHttpsTrafficOnly: true
+    staticWebsite: {
+      enabled: true
+      indexDocument: 'index.html'
+      errorDocument404Path: 'index.html'
+    }
   }
 }
 
@@ -146,6 +153,24 @@ resource assetOrigin 'Microsoft.Cdn/profiles/afdEndpoints/originGroups/origins@2
   properties: { hostName: replace(replace(storage.properties.primaryEndpoints.blob, 'https://', ''), '/', ''), originHostHeader: replace(replace(storage.properties.primaryEndpoints.blob, 'https://', ''), '/', ''), originPath: '/gov-assets', httpPort: 80, httpsPort: 443, priority: 1, weight: 1000, enabledState: 'Enabled' }
 }
 
+resource frontendOriginGroup 'Microsoft.Cdn/profiles/afdEndpoints/originGroups@2024-02-01' = {
+  name: '${cdnProfile.name}/${cdnEndpoint.name}/frontend'
+  properties: { loadBalancingSettings: { sampleSize: 4, successfulSamplesRequired: 2 } }
+}
+
+resource frontendOrigin 'Microsoft.Cdn/profiles/afdEndpoints/originGroups/origins@2024-02-01' = {
+  name: '${frontendOriginGroup.name}/static-website'
+  properties: {
+    hostName: replace(replace(storage.properties.primaryEndpoints.web, 'https://', ''), '/', '')
+    originHostHeader: replace(replace(storage.properties.primaryEndpoints.web, 'https://', ''), '/', '')
+    httpPort: 80
+    httpsPort: 443
+    priority: 1
+    weight: 1000
+    enabledState: 'Enabled'
+  }
+}
+
 resource apiRoute 'Microsoft.Cdn/profiles/afdEndpoints/routes@2024-02-01' = {
   name: '${cdnEndpoint.name}/api'
   dependsOn: [apiOrigin]
@@ -156,6 +181,20 @@ resource assetRoute 'Microsoft.Cdn/profiles/afdEndpoints/routes@2024-02-01' = {
   name: '${cdnEndpoint.name}/assets'
   dependsOn: [assetOrigin]
   properties: { originGroup: { id: assetOriginGroup.id }, supportedProtocols: ['Https'], patternsToMatch: ['/assets/*'], forwardingProtocol: 'HttpsOnly', linkToDefaultDomain: 'Enabled', httpsRedirect: 'Enabled', cacheConfiguration: { queryStringCachingBehavior: 'IgnoreQueryString' } }
+}
+
+resource frontendRoute 'Microsoft.Cdn/profiles/afdEndpoints/routes@2024-02-01' = {
+  name: '${cdnEndpoint.name}/frontend'
+  dependsOn: [frontendOrigin]
+  properties: {
+    originGroup: { id: frontendOriginGroup.id }
+    supportedProtocols: ['Https']
+    patternsToMatch: ['/*']
+    forwardingProtocol: 'HttpsOnly'
+    linkToDefaultDomain: 'Enabled'
+    httpsRedirect: 'Enabled'
+    cacheConfiguration: { queryStringCachingBehavior: 'UseQueryString' }
+  }
 }
 
 output functionAppHost string = functionApp.properties.defaultHostName

@@ -86,7 +86,11 @@ app.http('publicResult', { methods: ['GET', 'OPTIONS'], authLevel: 'anonymous', 
     if (!match) return withCors(json({ error: 'No published result matches that name' }, 404));
     const { resources } = await getContainer().items.query({ query: 'SELECT TOP 1 * FROM c WHERE c.type = "payment" AND c.schoolId = @schoolId AND c.studentId = @studentId AND c.status = "paid" AND c.pin = @pin', parameters: [{ name: '@schoolId', value: schoolId }, { name: '@studentId', value: `${match.c.n}:${match.student}` }, { name: '@pin', value: pin }] }).fetchAll();
     if (!resources[0]) return withCors(json({ error: 'No paid access matches that student and PIN' }, 403));
-    return withCors(json({ state: { u: { ...(state.u || {}), nin: undefined, bvn: undefined, phone: undefined, pmail: undefined, sig: undefined, stampImg: undefined }, classes: [match.c] }, studentIndex: match.index }));
+    const safeClass = { ...match.c };
+    for (const key of ['parent', 'adm', 'age', 'sex', 'att', 'aff', 'skill', 'height', 'weight', 'bill', 'readiness', 'promoted', 'cm', 'sc']) delete safeClass[key];
+    safeClass.stu = [match.student];
+    safeClass.sc = match.c.sc ? [match.c.sc[match.index] || {}] : [];
+    return withCors(json({ state: { u: { ...(state.u || {}), nin: undefined, bvn: undefined, phone: undefined, pmail: undefined, sig: undefined, stampImg: undefined }, classes: [safeClass] }, studentIndex: 0 }));
   } catch (error) { Sentry.captureException(error); context.error(error); return withCors(json({ error: error.message }, 500)); }
 } });
 

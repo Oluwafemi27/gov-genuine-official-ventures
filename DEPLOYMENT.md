@@ -4,10 +4,10 @@ GOV is deployed as a static frontend plus an Azure Functions API. The API persis
 
 ## Required Azure resources
 
-1. Storage account with Blob container `gov-assets`.
+1. Storage account with Blob container `gov-assets` and static website enabled for the frontend (`$web`). The static website endpoint is exposed only as a Front Door origin; uploaded school assets remain in the private `gov-assets` container.
 2. Cosmos DB for NoSQL account with database `gov` and container `schools`, partition key `/id`.
 3. Azure Function App running Node.js 20 on Linux.
-4. Azure Front Door Standard/Premium profile with the Function App as the API origin and the Storage static endpoint as the asset origin. Route `/api/*` to Functions and `/assets/*` to Blob Storage; enable HTTPS and caching only for immutable asset paths.
+4. Azure Front Door Standard/Premium profile with the Function App as the API origin, the Storage Blob endpoint as the asset origin, and the Storage static website endpoint as the frontend origin. Route `/api/*` to Functions, `/assets/*` to Blob Storage, and all other paths to `$web`; enable HTTPS and cache only frontend/immutable asset paths.
 5. Application Insights connection string for Function App telemetry.
 
 ## Required secrets
@@ -31,4 +31,4 @@ npm test
 func start
 ```
 
-Set the public Clerk publishable key in `gov-config.js`; keep the Clerk secret, Paystack secret, Cosmos key, Blob connection string, and Sentry DSN in Function App settings only. The public school URL format is `https://<frontend-host>/?school=<school-id>#site`; the anonymous API exposes only published school content, while result transcripts require a server-verified paid PIN. Deploy `infra/main.bicep` with `appOrigin`, `clerkSecretKey`, `clerkOwnerUserIds`, `paystackSecretKey`, and `sentryDsn` parameters. Start from an empty database: the previous browser mock data is intentionally not migrated.
+Set the public Clerk publishable key in `gov-config.js`; keep the Clerk secret, Paystack secret, Cosmos key, Blob connection string, and Sentry DSN in Function App settings only. The public school URL format is `https://<frontend-host>/?school=<school-id>#site`; the anonymous API exposes only published school content, while result transcripts require a server-verified paid PIN. Deploy `infra/main.bicep` with `appOrigin`, `clerkSecretKey`, `clerkOwnerUserIds`, `paystackSecretKey`, and `sentryDsn` parameters. After provisioning, upload the repository frontend files to the storage account's `$web` container and keep `apiBase` set to `/api`; the Front Door default domain becomes the frontend host. Start from an empty database: the previous browser mock data is intentionally not migrated.
