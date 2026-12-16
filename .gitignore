@@ -1,0 +1,14 @@
+node_modules/
+local.settings.json
+.env
+.env.*
+!.env.example
+.azure/
+.sentryclirc
+.DS_Store
+*.log
+coverage/
+dist/
+build/
+.vscode/
+.idea/

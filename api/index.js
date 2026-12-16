@@ -7,7 +7,8 @@ const crypto = require('crypto');
 
 Sentry.init({ dsn: process.env.SENTRY_DSN, environment: process.env.SENTRY_ENVIRONMENT || 'production', tracesSampleRate: 0.1 });
 const json = (body, status = 200, extra = {}) => ({ status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...extra }, body: JSON.stringify(body) });
-const cors = { 'access-control-allow-origin': process.env.APP_ORIGIN || '*', 'access-control-allow-headers': 'content-type, authorization', 'access-control-allow-methods': 'GET, PUT, POST, OPTIONS' };
+const configuredOrigin = String(process.env.APP_ORIGIN || '').trim();
+const cors = { 'access-control-allow-origin': configuredOrigin || 'null', 'access-control-allow-headers': 'content-type, authorization', 'access-control-allow-methods': 'GET, PUT, POST, OPTIONS', 'vary': 'Origin' };
 const withCors = (response) => ({ ...response, headers: { ...response.headers, ...cors } });
 const readBody = async (request) => { try { return await request.json(); } catch { return {}; } };
 const safeId = (value) => String(value || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 96);
@@ -107,7 +108,7 @@ app.http('payment', { methods: ['POST', 'OPTIONS'], authLevel: 'anonymous', rout
     const reference = `gov_${Date.now()}_${crypto.randomBytes(6).toString('hex')}`;
     const record = { id: `payment_${safeId(reference)}`, type: 'payment', reference, status: 'pending', amount: Math.round(amount * 100), schoolId, studentId, userId: user?.sub || null, email: body.email || 'parent@govhub.ng', createdAt: now(), updatedAt: now() };
     await upsertDoc(record);
-    const response = await fetch('https://api.paystack.co/transaction/initialize', { method: 'POST', headers: { authorization: `Bearer ${process.env.PAYSTACK_SECRET_KEY}`, 'content-type': 'application/json' }, body: JSON.stringify({ email: record.email, amount: record.amount, currency: process.env.PAYSTACK_CURRENCY || 'NGN', reference, callback_url: body.callbackUrl || `${process.env.APP_ORIGIN || ''}/#pins`, metadata: { schoolId, studentId, userId: record.userId } }) });
+    const response = await fetch('https://api.paystack.co/transaction/initialize', { method: 'POST', headers: { authorization: `Bearer ${process.env.PAYSTACK_SECRET_KEY}`, 'content-type': 'application/json' }, body: JSON.stringify({ email: record.email, amount: record.amount, currency: process.env.PAYSTACK_CURRENCY || 'NGN', reference, callback_url: `${configuredOrigin}/#pins`, metadata: { schoolId, studentId, userId: record.userId } }) });
     const result = await response.json(); if (!response.ok || !result.status) return withCors(json({ error: result.message || 'Payment initialization failed' }, 502));
     await upsertDoc({ ...record, authorizationUrl: result.data.authorization_url, accessCode: result.data.access_code, updatedAt: now() });
     return withCors(json({ authorizationUrl: result.data.authorization_url, reference }));
@@ -125,6 +126,7 @@ app.http('paymentVerify', { methods: ['GET', 'OPTIONS'], authLevel: 'anonymous',
 
 app.http('paystackWebhook', { methods: ['POST'], authLevel: 'anonymous', route: 'paystack/webhook', handler: async (request, context) => {
   try {
+    if (!process.env.PAYSTACK_SECRET_KEY) return { status: 503, body: 'webhook not configured' };
     const raw = await request.text(), signature = request.headers.get('x-paystack-signature') || '', expected = crypto.createHmac('sha512', process.env.PAYSTACK_SECRET_KEY || '').update(raw).digest('hex');
     if (!signature || signature.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expected))) return { status: 401, body: 'invalid signature' };
     const event = JSON.parse(raw); context.log(`Paystack event ${event.event}`);
