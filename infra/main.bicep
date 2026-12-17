@@ -16,6 +16,7 @@ param paystackCurrency string = 'NGN'
 @secure()
 param sentryDsn string = ''
 param sentryEnvironment string = 'production'
+param maxUploadBytes int = 10485760
 
 var functionPlanName = '${appName}-plan'
 var insightsName = '${appName}-insights'
@@ -44,6 +45,32 @@ resource storage 'Microsoft.Storage/storageAccounts@2023-05-01' = {
 resource assets 'Microsoft.Storage/storageAccounts/blobServices/containers@2023-05-01' = {
   name: '${storage.name}/default/gov-assets'
   properties: { publicAccess: 'None' }
+}
+
+resource storageLifecycle 'Microsoft.Storage/storageAccounts/managementPolicies@2023-05-01' = {
+  name: '${storage.name}/default'
+  properties: {
+    policy: {
+      rules: [
+        {
+          enabled: true
+          name: 'tier-governance-media'
+          type: 'Lifecycle'
+          definition: {
+            actions: {
+              baseBlob: {
+                tierToCool: { daysAfterModificationGreaterThan: 90 }
+                tierToArchive: { daysAfterModificationGreaterThan: 365 }
+              }
+              snapshot: { delete: { daysAfterCreationGreaterThan: 7 } }
+              version: { delete: { daysAfterCreationGreaterThan: 30 } }
+            }
+            filters: { blobTypes: ['blockBlob'], prefixMatch: ['gov-assets/'] }
+          }
+        }
+      ]
+    }
+  }
 }
 
 resource cosmos 'Microsoft.DocumentDB/databaseAccounts@2024-05-15' = {
@@ -106,6 +133,7 @@ resource functionApp 'Microsoft.Web/sites@2023-12-01' = {
         { name: 'COSMOS_KEY', value: cosmos.listKeys().primaryMasterKey }
         { name: 'BLOB_STORAGE_CONNECTION_STRING', value: 'DefaultEndpointsProtocol=https;AccountName=${storage.name};AccountKey=${storage.listKeys().keys[0].value};EndpointSuffix=core.windows.net' }
         { name: 'BLOB_CONTAINER', value: 'gov-assets' }
+        { name: 'MAX_UPLOAD_BYTES', value: string(maxUploadBytes) }
         { name: 'CDN_BASE_URL', value: 'https://${cdnEndpoint.properties.hostName}/assets' }
         { name: 'APP_ORIGIN', value: appOrigin }
         { name: 'ENTRA_ISSUER', value: entraIssuer }

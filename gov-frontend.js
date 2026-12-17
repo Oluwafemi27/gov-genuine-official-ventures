@@ -61,9 +61,10 @@
     async save(state) { const schoolId = String(state?.u?.schoolId || state?.u?.biz || '').trim(); if (!schoolId) return; await window.GOVApi('/state', { method: 'PUT', body: JSON.stringify(state) }); },
     async startPayment(payload) { return window.GOVApi('/payments/initialize', { method: 'POST', body: JSON.stringify(payload) }); },
     async verifyPayment(reference) { return window.GOVApi(`/payments/verify?reference=${encodeURIComponent(reference)}`); },
-    async upload(file) {
+    async upload(file, metadata = {}) {
       if (!file || !/^image\/(png|jpeg|webp|gif)$/.test(file.type)) throw new Error('Only PNG, JPG, WEBP, and GIF images are supported');
-      const signed = await window.GOVApi('/assets/upload-url', { method: 'POST', body: JSON.stringify({ filename: file.name, contentType: file.type }) });
+      if (file.size > 10 * 1024 * 1024) throw new Error('Files must be 10 MB or smaller');
+      const signed = await window.GOVApi('/assets/upload-url', { method: 'POST', body: JSON.stringify({ filename: file.name, contentType: file.type, size: file.size, schoolId: metadata.schoolId }) });
       const upload = await fetch(signed.uploadUrl, { method: 'PUT', headers: { 'x-ms-blob-type': 'BlockBlob', 'content-type': file.type }, body: file });
       if (!upload.ok) throw new Error('The image upload failed');
       return signed.publicUrl;

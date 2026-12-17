@@ -19,7 +19,7 @@ let cosmos;
 function getContainer() {
   if (!cosmos) {
     if (!process.env.COSMOS_ENDPOINT || !process.env.COSMOS_KEY) throw new Error('Cosmos DB is not configured');
-    cosmos = new CosmosClient({ endpoint: process.env.COSMOS_ENDPOINT, key: process.env.COSMOS_KEY })
+    cosmos = new CosmosClient({ endpoint: process.env.COSMOS_ENDPOINT, key: process.env.COSMOS_KEY, retryOptions: { maxRetryAttemptsOnRateLimitedRequests: 9, maxWaitTimeInSeconds: 30 } })
       .database(process.env.COSMOS_DATABASE || 'gov').container(process.env.COSMOS_CONTAINER || 'schools');
   }
   return cosmos;
@@ -162,13 +162,22 @@ app.http('paystackWebhook', { methods: ['POST'], authLevel: 'anonymous', route: 
 app.http('assetUpload', { methods: ['POST', 'OPTIONS'], authLevel: 'anonymous', route: 'assets/upload-url', handler: async (request, context) => {
   if (request.method === 'OPTIONS') return withCors(json({}, 204));
   try {
-    const user = await auth(request), { filename, contentType } = await readBody(request);
-    if (!filename || !contentType || !/^image\/(png|jpeg|webp|gif)$/.test(contentType)) return withCors(json({ error: 'Only image uploads are supported' }, 400));
+    const user = await auth(request), body = await readBody(request), { filename, contentType } = body;
+    const maxBytes = Number(process.env.MAX_UPLOAD_BYTES || 10 * 1024 * 1024);
+    const declaredBytes = Number(body.size || 0);
+    if (!filename || !contentType || !/^image\/(png|jpeg|webp|gif)$/.test(contentType)) return withCors(json({ error: 'Only PNG, JPG, WEBP, and GIF uploads are supported' }, 400));
+    if (declaredBytes && (!Number.isSafeInteger(declaredBytes) || declaredBytes > maxBytes)) return withCors(json({ error: `Files must be ${Math.floor(maxBytes / 1048576)} MB or smaller` }, 413));
     const connection = process.env.BLOB_STORAGE_CONNECTION_STRING; if (!connection) throw new Error('Blob storage is not configured');
     const service = BlobServiceClient.fromConnectionString(connection), containerName = process.env.BLOB_CONTAINER || 'gov-assets', container = service.getContainerClient(containerName); await container.createIfNotExists();
     const account = /AccountName=([^;]+)/.exec(connection)?.[1], key = /AccountKey=([^;]+)/.exec(connection)?.[1]; if (!account || !key) throw new Error('Blob connection string is invalid');
-    const safeName = `${safeId(user.sub)}/${crypto.randomUUID()}-${safeId(filename)}`, blob = container.getBlockBlobClient(safeName), expiresOn = new Date(Date.now() + 10 * 60 * 1000), credential = new StorageSharedKeyCredential(account, key);
+    const requestedSchoolId = safeId(body.schoolId);
+    if (requestedSchoolId) {
+      const school = await loadRecord(requestedSchoolId);
+      if (!school || !canAccess(school, user.sub)) return withCors(json({ error: 'You cannot upload to this school' }, 403));
+    }
+    const schoolId = requestedSchoolId || safeId(user.sub), date = new Date(), year = date.getUTCFullYear(), month = String(date.getUTCMonth() + 1).padStart(2, '0');
+    const safeName = `${schoolId}/${year}/${month}/${crypto.randomUUID()}-${safeId(filename)}`, blob = container.getBlockBlobClient(safeName), expiresOn = new Date(Date.now() + 10 * 60 * 1000), credential = new StorageSharedKeyCredential(account, key);
     const sas = generateBlobSASQueryParameters({ containerName, blobName: safeName, permissions: BlobSASPermissions.parse('cw'), expiresOn, contentType }, credential).toString();
-    const base = String(process.env.CDN_BASE_URL || '').replace(/\/$/, ''); return withCors(json({ uploadUrl: `${blob.url}?${sas}`, publicUrl: base ? `${base}/${safeName}` : blob.url }));
+    const base = String(process.env.CDN_BASE_URL || '').replace(/\/$/, ''); return withCors(json({ uploadUrl: `${blob.url}?${sas}`, publicUrl: base ? `${base}/${safeName}` : blob.url, maxBytes }));
   } catch (error) { Sentry.captureException(error); context.error(error); return withCors(json({ error: error.message }, error.statusCode || 500)); }
 } });

@@ -1,6 +1,6 @@
 # GOV deployment
 
-GOV is deployed as a static frontend plus an Azure Functions API. The API persists one tenant document per school in Azure Cosmos DB, stores uploaded media in Azure Blob Storage, and serves public assets through Azure Front Door/CDN.
+GOV is deployed as a static frontend plus an Azure Functions API. The API persists one tenant document per school in Azure Cosmos DB, stores uploaded media in Azure Blob Storage using school/year/month object prefixes, and serves public assets through Azure Front Door/CDN.
 
 ## Required Azure resources
 
@@ -9,6 +9,8 @@ GOV is deployed as a static frontend plus an Azure Functions API. The API persis
 3. Azure Function App running Node.js 20 on Linux.
 4. Azure Front Door Standard/Premium profile with the Function App as the API origin, the Storage Blob endpoint as the asset origin, and the Storage static website endpoint as the frontend origin. Route `/api/*` to Functions, `/assets/*` to Blob Storage, and all other paths to `$web`; enable HTTPS and cache only frontend/immutable asset paths.
 5. Application Insights connection string for Function App telemetry.
+
+Blob keys use `{schoolId}/{UTC-year}/{UTC-month}/{randomId}-{safeFilename}`. The API accepts only image MIME types, issues short-lived write SAS tokens, and rejects files over `MAX_UPLOAD_BYTES`. Azure Blob lifecycle management moves inactive blobs to Cool after 90 days and Archive after 365 days; archived assets may require rehydration before access.
 
 The cost-minimal baseline is Azure Functions Linux Consumption (`Y1`) plus Cosmos DB serverless. This keeps the API at zero allocated compute when idle and scales automatically with traffic. It is a Functions deployment, not a Container App. Front Door, Storage, Application Insights, and Cosmos usage can still incur consumption charges when used.
 
@@ -54,6 +56,7 @@ For Azure Functions, configure these as Function App application settings. If us
 | `SENTRY_ENVIRONMENT` | Non-secret | Use `production` in Azure. |
 | `COSMOS_ENDPOINT` / `COSMOS_KEY` | Server-only | Cosmos DB connection. |
 | `BLOB_STORAGE_CONNECTION_STRING` | Server-only | Blob upload SAS generation. |
+| `MAX_UPLOAD_BYTES` | Server-only | Maximum upload size in bytes; default is 10 MiB. |
 | `APP_ORIGIN` | Non-secret | Front Door frontend origin used for CORS and Paystack callback URL. |
 
 Paystack must call `https://<front-door-host>/api/paystack/webhook`. The webhook validates `x-paystack-signature` with `PAYSTACK_SECRET_KEY`; never place that secret in `gov-config.js`, browser code, or a public Vercel variable.
