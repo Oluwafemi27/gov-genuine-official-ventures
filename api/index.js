@@ -59,6 +59,9 @@ async function saveSchool(id, state, userId) {
   const existing = await loadRecord(id);
   if (existing && !canAccess(existing, userId)) throw Object.assign(new Error('Forbidden'), { statusCode: 403 });
   const normalized = { ...state, u: { ...(state.u || {}), schoolId: state?.u?.schoolId || id, entraUserId: state?.u?.entraUserId || userId } };
+  const maxStateBytes = Number(process.env.MAX_STATE_BYTES || 1800000);
+  const stateBytes = Buffer.byteLength(JSON.stringify(normalized), 'utf8');
+  if (stateBytes > maxStateBytes) throw Object.assign(new Error('This school record is too large to save. Archive or remove older reports and try again.'), { statusCode: 413 });
   return upsertDoc({ id, type: 'school', ownerId: existing?.ownerId || userId, updatedAt: now(), version: (existing?.version || 0) + 1, state: normalized });
 }
 function paymentPin() { return String(crypto.randomInt(1000000000, 9999999999)); }

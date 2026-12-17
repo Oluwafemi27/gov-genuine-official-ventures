@@ -17,6 +17,7 @@ param paystackCurrency string = 'NGN'
 param sentryDsn string = ''
 param sentryEnvironment string = 'production'
 param maxUploadBytes int = 10485760
+param maxStateBytes int = 1800000
 
 var functionPlanName = '${appName}-plan'
 var insightsName = '${appName}-insights'
@@ -134,6 +135,7 @@ resource functionApp 'Microsoft.Web/sites@2023-12-01' = {
         { name: 'BLOB_STORAGE_CONNECTION_STRING', value: 'DefaultEndpointsProtocol=https;AccountName=${storage.name};AccountKey=${storage.listKeys().keys[0].value};EndpointSuffix=core.windows.net' }
         { name: 'BLOB_CONTAINER', value: 'gov-assets' }
         { name: 'MAX_UPLOAD_BYTES', value: string(maxUploadBytes) }
+        { name: 'MAX_STATE_BYTES', value: string(maxStateBytes) }
         { name: 'CDN_BASE_URL', value: 'https://${cdnEndpoint.properties.hostName}/assets' }
         { name: 'APP_ORIGIN', value: appOrigin }
         { name: 'ENTRA_ISSUER', value: entraIssuer }
