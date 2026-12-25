@@ -281,21 +281,38 @@ test('asset deletion errors are returned instead of being swallowed', async () =
 });
 
 test('Didit session creation stores a pending provider session', async () => {
-  const { call } = await setup({ env: { DIDIT_WORKFLOW_ID: 'workflow-1', APP_ORIGIN: 'https://gov.example' }, didit: { createSession: async (body) => { assert.strictEqual(body.workflow_id, 'workflow-1'); assert.strictEqual(body.vendor_data, 'grace-school'); return { session_id: 'session-1', url: 'https://verify.didit.me/session/token' }; } } });
+  const { call } = await setup({ env: { DIDIT_WORKFLOW_ID: 'workflow-1', APP_ORIGIN: 'https://gov.example' }, didit: { createSession: async (body) => { assert.strictEqual(body.workflow_id, 'workflow-1'); assert.strictEqual(body.vendor_data, 'grace-school'); assert.deepStrictEqual(body.expected_details, { id_country: 'NGA' }); return { session_id: 'session-1', url: 'https://verify.didit.me/session/token' }; } } });
   const result = await call('owner', 'POST', 'didit/session', {});
   assert.strictEqual(result.status, 200);
   assert.strictEqual(result.url, 'https://verify.didit.me/session/token');
   assert.strictEqual((await call('owner', 'GET', 'me')).verification.status, 'pending');
+  assert.strictEqual((await call('owner', 'POST', 'verification', {})).status, 400);
+  assert.strictEqual((await call('owner', 'POST', 'assets/upload-url', { purpose: 'kyc', filename: 'selfie.jpg', contentType: 'image/jpeg', size: 100 })).status, 400);
+  assert.strictEqual((await call('owner', 'POST', 'assets/confirm', { purpose: 'kyc', name: 'kyc/owner/selfie.jpg' })).status, 400);
 });
 
 test('Didit webhook updates matching session idempotently', async () => {
   const { call, service, db } = await setup({ didit: { createSession: async () => ({ session_id: 'session-1', url: 'https://verify.didit.me/session/token' }) } });
   await call('owner', 'POST', 'didit/session', {});
-  const event = { event_id: 'event-1', webhook_type: 'status.updated', session_id: 'session-1', vendor_data: 'grace-school', status: 'Approved' };
+  const event = { event_id: 'event-1', webhook_type: 'status.updated', session_id: 'session-1', vendor_data: 'grace-school', status: 'Approved', decision: {
+    status: 'Approved',
+    liveness_checks: [{ status: 'Approved' }],
+    database_validations: [{ status: 'Approved', issuing_state: 'NGA', match_type: 'full_match', validations: [{ service_id: 'nga_national_id', outcome_code: 'MATCH' }] }]
+  } };
   assert.deepStrictEqual(await service.handleDiditWebhook(event), { ok: true });
   assert.deepStrictEqual(await service.handleDiditWebhook(event), { ok: true, duplicate: true });
   assert.strictEqual((await call('owner', 'GET', 'me')).verification.status, 'approved');
   assert.ok(db.docs.has('didit_event_event-1'));
+});
+
+test('Didit cannot approve NIN verification without a live face check and a full NIN match', async () => {
+  const { call, service } = await setup({ didit: { createSession: async () => ({ session_id: 'session-1', url: 'https://verify.didit.me/session/token' }) } });
+  await call('owner', 'POST', 'didit/session', {});
+  await service.handleDiditWebhook({ event_id: 'event-missing-face', session_id: 'session-1', vendor_data: 'grace-school', status: 'Approved', decision: {
+    status: 'Approved',
+    database_validations: [{ status: 'Approved', issuing_state: 'NGA', match_type: 'full_match', validations: [{ service_id: 'nga_national_id', outcome_code: 'MATCH' }] }]
+  } });
+  assert.strictEqual((await call('owner', 'GET', 'me')).verification.status, 'rejected');
 });
 
 test('saving and deleting a school notifies the search/sitemap sync', async () => {
@@ -375,18 +392,13 @@ test('student portal: unpublished results stay hidden, enrolment details still s
   assert.strictEqual(r.profile.student.currentPublished, false);
   assert.strictEqual((await call(null, 'POST', 'public/student/report', { token: r.token, className: 'JSS 1', term: 'First Term', session: '2026/27' })).status, 404);
 });
-test('student portal: SMS code is required when SMS is on and a token expires', async () => {
+test('student portal: only the name and registered parent phone are needed when SMS is on', async () => {
   const texts = [], { call } = await setup({ sms: async (to, m) => texts.push(m) });
   await join(call); await submit(call); await approve(call); await publish(call);
-  assert.strictEqual((await call(null, 'POST', 'public/student/login', stQ)).status, 403);
-  const { challenge } = await call(null, 'POST', 'public/student/otp', stQ);
-  assert.strictEqual((await call(null, 'POST', 'public/student/login', { ...stQ, challenge, code: '000000' })).status, 403);
-  const ok = await call(null, 'POST', 'public/student/login', { ...stQ, challenge, code: texts[0].match(/\d{6}/)[0] });
+  const ok = await call(null, 'POST', 'public/student/login', stQ);
   assert.strictEqual(ok.status, 200);
-  assert.strictEqual((await call(null, 'POST', 'public/student/login', { ...stQ, challenge, code: texts[0].match(/\d{6}/)[0] })).status, 403, 'a code works once');
-  // A wrong student gets a challenge too, but no SMS is sent.
-  const sent = texts.length; await call(null, 'POST', 'public/student/otp', { ...stQ, student: 'Nobody Here' });
-  assert.strictEqual(texts.length, sent);
+  assert.equal(texts.length, 0, 'portal sign-in does not request an SMS code');
+  assert.equal((await call(null, 'POST', 'public/student/otp', stQ)).status, 404, 'student portal has no school-search or OTP step');
   const real = Date.now; Date.now = () => real() + 31 * 60000;
   try { assert.strictEqual((await call(null, 'POST', 'public/student/profile', { token: ok.token })).status, 401); } finally { Date.now = real; }
 });

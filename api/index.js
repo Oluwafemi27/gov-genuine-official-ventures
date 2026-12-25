@@ -181,7 +181,7 @@ for (const route of paths) {
     let user = null, authDown = false;
     try { user = await userFrom(request, (m) => context.warn(m)); }
     catch (e) { if (!e.authUnavailable) throw e; authDown = true; context.warn(`Sign-in check unavailable: ${e.cause?.code || e.cause?.message || 'unknown'}`); Sentry.captureException(e.cause || e); }
-    const out = await service.handle(request.method, route, { user, body, query: Object.fromEntries(request.query), ip });
+    const out = await service.handle(request.method, route, { user, body, query: Object.fromEntries(request.query), params: request.params, ip });
     // The token could not be checked, so a "please sign in" answer would be wrong. Tell the client to retry.
     if (authDown && out.status === 401) return { status: 503, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', 'retry-after': '2', ...cors }, body: JSON.stringify(AUTH_UNAVAILABLE) };
     if (out.error) { Sentry.captureException(out.error); context.error(out.error); }

@@ -22,6 +22,8 @@ test('CBT is explicitly free and supports question import, access codes and exam
   assert.equal(q.httpStatus, 200); assert.equal(q.questions.length, 2);
   const e = await call(service, 'owner', 'POST', 'cbt/exams', { classId: 'JSS 1', subject: 'Mathematics', questionIds: q.questions.map(x => x.id), durationMin: 30, resultVisibility: 'after-submit' });
   assert.equal(e.httpStatus, 200); assert.equal(e.exam.targetColumn, 'CA'); assert.equal(e.exam.maxScore, 3);
+  const routed = await service.handle('GET', 'cbt/exams/{id}', { user: { sub: 'owner' }, params: { id: e.exam.id } });
+  assert.equal(routed.status, 200); assert.equal(routed.body.exam.id, e.exam.id);
   const access = await call(service, 'owner', 'POST', `cbt/exams/${e.exam.id}/access`, {});
   assert.equal(access.httpStatus, 200); assert.equal(access.access.length, 2); assert.match(access.examCode, /^[A-F0-9]{8}$/);
 });

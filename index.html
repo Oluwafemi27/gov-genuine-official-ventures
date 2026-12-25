@@ -727,9 +727,138 @@ body.app main{margin:12px 0 0 264px!important;padding:8px 32px 40px!important;ma
 .ws .vc:hover,.ws .wfe a:hover{transform:translateY(-2px);box-shadow:var(--sh2)}
 .ws .whero .in,.ws .phd>*{animation:routein .5s ease both}
 
+/* ---------- School-scoped student portal ---------- */
+#app .st-shell{--st-primary:#174c3a;--st-accent:#c4973d;max-width:1120px;margin:0 auto;padding:10px 0 38px}
+#app .st-header{padding:8px 0 26px}
+#app .st-back{display:inline-flex;align-items:center;min-height:40px;margin-bottom:28px;color:var(--st-primary);font-weight:700;text-decoration:none}
+#app .st-kicker{display:block;color:var(--st-primary);font-size:10px;font-weight:800;letter-spacing:.14em}
+#app .st-header h1{font:700 clamp(28px,4vw,42px) "Fraunces",Georgia,serif;margin:5px 0}
+#app .st-header>p{color:var(--mut);margin:4px 0}
+#app .st-login{display:grid;grid-template-columns:minmax(0,1fr) minmax(340px,.88fr);overflow:hidden;border:1px solid var(--line);border-radius:22px;background:var(--card);box-shadow:var(--sh2)}
+#app .st-login-art{display:flex;flex-direction:column;justify-content:center;min-height:360px;padding:40px;background:radial-gradient(ellipse at 80% 10%,#d8eadd 0,transparent 44%),linear-gradient(145deg,#ecf4ed,#f8f5e9)}
+#app .st-login-art h2{font:700 30px "Fraunces",Georgia,serif;margin:24px 0 8px}
+#app .st-login-art p{max-width:390px;color:var(--mut);line-height:1.7}
+#app .st-icon{display:grid;place-items:center;width:50px;height:50px;border-radius:16px;background:var(--st-primary);color:#fff;font-size:24px;font-weight:700}
+#app .st-school-tag{margin-top:24px;padding-top:16px;border-top:1px solid #cbd9cd;color:var(--st-primary);font-size:12px;font-weight:700}
+#app .st-login-form{align-self:center;padding:36px clamp(22px,4vw,48px)}
+#app .st-login-form h2{font:700 25px "Fraunces",Georgia,serif;margin:6px 0}
+#app .st-login-form>p{color:var(--mut);margin:4px 0 22px}
+#app .st-login-form label{display:block;margin:15px 0 6px;font-size:12px;font-weight:700}
+#app .st-login-form input{width:100%;min-height:48px;padding:11px 13px;border:1px solid var(--line);border-radius:11px;background:#fff;font:inherit}
+#app .st-login-form input:focus{outline:3px solid #dcebe0;border-color:var(--st-primary)}
+#app .st-error{min-height:18px;margin:8px 0;color:var(--red)}
+#app .st-submit{width:100%;min-height:48px;display:flex;justify-content:space-between;align-items:center}
+#app .st-privacy{display:flex;gap:9px;margin-top:18px;color:var(--mut);font-size:11px;line-height:1.5}
+#app .st-notice{grid-column:1/-1;margin:0}
+#app .st-loading{display:flex;align-items:center;justify-content:center;gap:11px;min-height:110px;color:var(--mut)}
+#app .st-spinner{width:18px;height:18px;border:2px solid var(--line);border-top-color:var(--st-primary);border-radius:50%;animation:stspin .8s linear infinite}
+@keyframes stspin{to{transform:rotate(360deg)}}
+#app .st-dashboard-head{padding:14px 0 20px}
+#app .st-brand{display:flex;align-items:center;gap:12px;padding:0 0 20px;border-bottom:1px solid var(--line)}
+#app .st-brand h2{font:700 19px "Fraunces",Georgia,serif;margin:2px 0}
+#app .st-school-logo{flex:none;width:46px;height:46px;object-fit:contain;border:1px solid var(--line);border-radius:13px;background:#fff}
+#app .st-school-monogram{display:grid;place-items:center;color:var(--st-primary);font-size:20px;font-weight:800}
+#app .st-verified{margin-left:auto;padding:6px 10px;border-radius:20px;background:var(--grs);color:var(--st-primary);font-size:11px;font-weight:700}
+#app .st-welcome{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:24px 0 4px}
+#app .st-welcome h1{font:700 clamp(26px,3.5vw,36px) "Fraunces",Georgia,serif;margin:4px 0}
+#app .st-welcome p{margin:0;color:var(--mut)}
+#app .st-signout{flex:none}
+#app .st-student-card{display:flex;align-items:center;gap:14px;padding:18px 20px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(110deg,#fff,#f3f7f3)}
+#app .st-avatar{display:grid;place-items:center;flex:none;width:54px;height:54px;border-radius:17px;background:var(--st-primary);color:#fff;font-size:24px;font-weight:800}
+#app .st-student-name{min-width:0;flex:1}
+#app .st-student-name h2{font:700 21px "Fraunces",Georgia,serif;margin:3px 0}
+#app .st-student-name p{margin:0;color:var(--mut);font-size:12px}
+#app .st-enrolment{padding:7px 10px;border-radius:20px;background:#f2f3f1;color:var(--mut);font-size:11px;font-weight:700}
+#app .st-enrolment.is-current{background:var(--grs);color:var(--st-primary)}
+#app .st-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:14px 0}
+#app .st-stat{display:flex;flex-direction:column;gap:7px;min-width:0;padding:15px 17px;border:1px solid var(--line);border-radius:14px;background:#fff}
+#app .st-stat span{color:var(--mut);font-size:11px}
+#app .st-stat b{overflow-wrap:anywhere;font-size:22px;color:var(--ink)}
+#app .st-stat-primary{border-color:#d7e5d9;background:#f3f8f3}
+#app .st-stat-primary b{color:var(--st-primary)}
+#app .st-grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(270px,.85fr);align-items:start;gap:16px;margin-top:16px}
+#app .st-main-column,#app .st-side-column{display:grid;gap:16px;min-width:0}
+#app .st-card{min-width:0;padding:20px;border:1px solid var(--line);border-radius:16px;background:var(--card);box-shadow:0 5px 18px rgba(20,32,26,.035)}
+#app .st-card-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}
+#app .st-card-head h2{font:700 21px "Fraunces",Georgia,serif;margin:3px 0}
+#app .st-card-icon{display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:var(--grs);color:var(--st-primary);font-size:20px}
+#app .st-result-list{border-top:1px solid var(--line)}
+#app .st-result{display:flex;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid var(--line)}
+#app .st-result-mark{display:grid;place-items:center;flex:none;width:34px;height:34px;border-radius:11px;background:var(--grs);color:var(--st-primary);font-weight:800}
+#app .st-result-info{display:grid;flex:1;min-width:0;gap:3px}
+#app .st-result-info b{overflow-wrap:anywhere;font-size:13px}
+#app .st-result-info span,#app .st-result-info small{color:var(--mut);font-size:11px}
+#app .st-result .btn{flex:none}
+#app .st-invoice{padding:16px;margin:10px 0;border:1px solid var(--line);border-radius:13px;background:#fff}
+#app .st-invoice-head,#app .st-fee-items>div,#app .st-fee-total,#app .st-fee-progress>div,#app .st-payment-row{display:flex;justify-content:space-between;align-items:center;gap:12px}
+#app .st-invoice-head>div,#app .st-payment-row>div{display:grid;gap:4px}
+#app .st-invoice-head>div span,#app .st-payment-row span,#app .st-payment-row time{color:var(--mut);font-size:11px}
+#app .st-fee-status{flex:none;padding:6px 9px;border-radius:20px;background:#fff3df;color:#80560c;font-size:10px;font-weight:800}
+#app .st-fee-status.is-paid{background:var(--grs);color:var(--st-primary)}
+#app .st-fee-items{display:grid;gap:9px;margin:15px 0;padding:13px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);font-size:12px}
+#app .st-fee-items span,#app .st-fee-progress span{color:var(--mut)}
+#app .st-fee-total{font-size:13px}
+#app .st-fee-progress{display:grid;gap:8px;margin-top:15px}
+#app .st-fee-progress>div{font-size:11px}
+#app .st-fee-progress b{color:var(--st-primary)}
+#app .st-progress-track{height:7px;overflow:hidden;border-radius:8px;background:#edf0ed}
+#app .st-progress-track i{display:block;height:100%;border-radius:inherit;background:var(--st-primary)}
+#app .st-payment-history{margin-top:15px;border-top:1px solid var(--line);font-size:11px}
+#app .st-payment-history summary{padding:12px 0;color:var(--st-primary);font-weight:700;cursor:pointer}
+#app .st-payment-row{padding:9px 0;border-top:1px solid var(--line)}
+#app .st-pay-action{margin-top:15px;padding-top:14px;border-top:1px solid var(--line)}
+#app .st-pay-action label{display:block;margin-bottom:7px;font-size:11px;font-weight:700}
+#app .st-pay-action>div{display:flex;gap:8px}
+#app .st-pay-action input{width:100%;min-width:0;min-height:42px;padding:9px;border:1px solid var(--line);border-radius:9px;font:inherit}
+#app .st-pay-action .btn{flex:none}
+#app .st-fee-footer{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:12px;color:var(--mut);font-size:11px}
+#app .st-empty{display:grid;justify-items:center;text-align:center;gap:6px;padding:26px 12px;color:var(--mut)}
+#app .st-empty>span{display:grid;place-items:center;width:42px;height:42px;border-radius:14px;background:#f1f5f1;color:var(--st-primary);font-size:21px}
+#app .st-empty b{color:var(--ink)}
+#app .st-empty p{margin:0;font-size:12px}
+#app .st-details{margin:0}
+#app .st-details>div{display:grid;gap:4px;padding:11px 0;border-bottom:1px solid var(--line)}
+#app .st-details>div:last-child{border:0;padding-bottom:0}
+#app .st-details dt{color:var(--mut);font-size:11px}
+#app .st-details dd{margin:0;overflow-wrap:anywhere;font-size:13px;font-weight:700}
+#app .st-term{color:var(--mut);font-size:11px}
+#app .st-course-list{display:flex;flex-wrap:wrap;gap:7px}
+#app .st-course-list span{padding:7px 9px;border:1px solid #dce9df;border-radius:9px;background:#f5f9f5;color:var(--st-primary);font-size:11px;font-weight:700}
+#app .st-muted{color:var(--mut);font-size:12px}
+#app .st-security{display:flex;gap:11px;padding:16px;border:1px solid #dce9df;border-radius:14px;background:#f3f8f3;color:var(--st-primary)}
+#app .st-security>span{font-size:20px}
+#app .st-security p{margin:5px 0;color:var(--mut);font-size:11px;line-height:1.55}
+#app .st-security div>span{font-size:10px;font-weight:700}
+
 /* ---------- Result lookup and verification ---------- */
 #app .pn .lookup-box,#app .lookup-box{max-width:none;border:0;padding:0;box-shadow:none;background:none}
 #app .lookup-heading{margin-bottom:12px}
+@media(max-width:760px){
+  #app .st-shell{padding:0 0 24px}
+  #app .st-login{grid-template-columns:minmax(0,1fr)}
+  #app .st-login-art{min-height:0;padding:25px}
+  #app .st-login-art h2{margin-top:17px;font-size:25px}
+  #app .st-login-form{padding:26px 22px}
+  #app .st-grid{grid-template-columns:minmax(0,1fr)}
+  #app .st-welcome{align-items:flex-start}
+  #app .st-welcome .btn{min-height:40px;padding:8px 11px}
+}
+@media(max-width:480px){
+  #app .st-header{padding-bottom:18px}
+  #app .st-back{margin-bottom:18px}
+  #app .st-stats{gap:7px}
+  #app .st-stat{padding:12px 10px}
+  #app .st-stat b{font-size:18px}
+  #app .st-stat span{font-size:10px}
+  #app .st-card{padding:16px}
+  #app .st-result{align-items:flex-start;flex-wrap:wrap}
+  #app .st-result .btn{margin-left:46px}
+  #app .st-invoice{padding:13px}
+  #app .st-pay-action>div,#app .st-fee-footer{align-items:stretch;flex-direction:column}
+  #app .st-pay-action .btn{justify-content:center}
+  #app .st-brand{align-items:flex-start}
+  #app .st-verified{margin-left:auto;white-space:nowrap}
+}
 
 /* ---------- Reduced motion ---------- */
 @media(prefers-reduced-motion:reduce){
@@ -1530,7 +1659,7 @@ const wsBack=()=>"";
 const wsNav=(u,cur)=>`<nav class="wnav"><a href="#site" class="wbr"><b>${u.logo?`<img class="wl2" src="${u.logo}" alt="">`:`<span class="wl2">${esc(u.biz[0])}</span>`}<span class="wn">${esc(u.biz)}</span></b></a>${PG.slice(1).map(p=>`<a class="l ${cur===p[0]?"on":""}" href="#${p[0]}">${p[1]}</a>`).join("")}<a class="l ${cur==="student"?"on":""}" href="#student">Student portal</a><a class="btn s" href="#school-result">Check result</a><button class="mb" aria-label="Menu" onclick="$('wm').classList.toggle('o')">${I("more",22)}</button></nav><div class="wm" id="wm">${PG.map(p=>`<a href="#${p[0]}">${p[1]}</a>`).join("")}<a href="#student">Student portal</a><a href="#school-result">Check result</a></div>`;
 const wsTop=u=>ph_(u)||u.mail||u.hours?`<div class="wtop"><span>${ph_(u)?`<a href="tel:${ph_(u)}">${ph_(u)}</a>`:""}${u.mail?` · ${esc(u.mail)}`:""}</span><span>${esc(u.hours||"")}</span></div>`:"";
 const wsFoot=u=>`<footer class="wfoot"><div class="ws4"><div><b>${esc(u.biz)}</b><p>${esc((u.about||u.tag||"").slice(0,140))}</p></div><div><b>Quick links</b>${PG.map(p=>`<a href="#${p[0]}" style="display:block;padding:3px 0">${p[1]}</a>`).join("")}<a href="#student" style="display:block;padding:3px 0">Student portal</a><a href="#school-result" style="display:block;padding:3px 0">Check result</a></div><div><b>Contact</b><p>${esc(u.addr||u.city||"")}</p>${ph_(u)?`<p><a href="tel:${ph_(u)}">${ph_(u)}</a></p>`:""}${u.mail?`<p>${esc(u.mail)}</p>`:""}</div><div><b>Office hours</b><p>${esc(u.hours||"")}</p><p>${u.ig?`<a target="_blank" rel="noopener" href="https://instagram.com/${encodeURIComponent(u.ig.replace(/^@/,""))}">Instagram</a> `:""}${u.fb?`<a target="_blank" rel="noopener" href="https://facebook.com/${encodeURIComponent(u.fb)}">Facebook</a>`:""}</p></div></div><p style="opacity:.7;margin:18px 0 0">© ${new Date().getFullYear()} ${esc(u.biz)}</p></footer>`;
-const pg=(cur,fn)=>()=>{const u=S.u;if(!u||!u.biz)return`<a href="#landing">‹ Home</a><h1>This school website isn’t available yet.</h1>`;return`${wsBack()}<div class="ws ws-${u.tpl||"Classic"}">${wsTop(u)}${wsNav(u,cur)}${fn(u)}${wsFoot(u)}</div>`};
+const pg=(cur,fn)=>()=>{const u=S.u;if(!u||!u.biz){const publicId=new URLSearchParams(location.search).get("school")||location.pathname.match(/\/school\/([a-z0-9-]+)/i)?.[1],status=window.GOV_PUBLIC_SITE_STATUS||(publicId?"loading":"unavailable");if(status==="loading")return`<a href="#landing">‹ GOV</a><h1>Loading school website…</h1><p class="mut">Connecting to the school website.</p>`;if(status==="error")return`<a href="#landing">‹ GOV</a><h1>Could not load this website</h1><p class="mut">Check your connection and try again.</p><button class="btn f" onclick="location.reload()">Try again</button>`;return`<a href="#landing">‹ Home</a><h1>This school website isn’t available yet.</h1>`}return`${wsBack()}<div class="ws ws-${u.tpl||"Classic"}">${wsTop(u)}${wsNav(u,cur)}${fn(u)}${wsFoot(u)}</div>`};
 const hd=(h,p)=>`<header class="phd"><h1>${h}</h1>${p?`<p>${p}</p>`:""}</header><div style="height:22px"></div>`,emp=()=>`<p class="mut">The school has not added this yet.</p>`;
 const vl=u=>(u.vals||"").split(",").map(x=>x.trim()).filter(Boolean),chp=a=>`<div class="chips" style="flex-wrap:wrap;margin-top:12px">${a.map(v=>`<span class="chip on">${esc(v)}</span>`).join("")}</div>`;
 const eqm=m=>{$("eqm").textContent=m};

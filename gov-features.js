@@ -274,18 +274,25 @@ async function afterSignIn(navigate) {
 // The one start-up path. It runs once per page load and never reloads the page.
 hydrateFromBackend = async function () {
   if (booted || booting || bootFailed) return; booting = true;
+  const publicId = new URLSearchParams(location.search).get('school') || location.pathname.match(/\/school\/([a-z0-9-]+)/i)?.[1];
   try {
     let session = null;
     try { session = await window.GOVAuth.start(); } catch (e) { console.warn('Sign-in is unavailable', e); }
-    const publicId = new URLSearchParams(location.search).get('school') || location.pathname.match(/\/school\/([a-z0-9-]+)/i)?.[1];
     if (session) userId = session.localAccountId;
     if (session && !publicId) { if (!(await afterSignIn(/^#?(landing|login)?$/.test(location.hash)))) bootFailed = true; }
     else if (publicId) {
+      window.GOV_PUBLIC_SITE_STATUS = 'loading';
       const r = await api('/public/school?schoolId=' + encodeURIComponent(publicId)); otpOn = r.otp;
       if (r.state) { S = { ...fresh(), ...r.state, sess: null, as: null }; if (!location.hash) location.hash = 'site'; else draw(); updatePublicMeta(); }
+      window.GOV_PUBLIC_SITE_STATUS = r.state ? 'loaded' : 'unavailable';
+      draw();
     }
     if (!bootFailed) booted = true;
-  } catch (e) { bootFailed = true; console.warn(e); alertT(msg(e)); }
+  } catch (e) {
+    bootFailed = true; console.warn(e);
+    if (publicId) { window.GOV_PUBLIC_SITE_STATUS = 'error'; draw(); }
+    alertT(msg(e));
+  }
   finally { booting = false; }
 };
 signInUser = async function () {
@@ -386,7 +393,8 @@ window.captureLocation = async function () {
 /* ---------- verification ---------- */
 R.kyc = () => {
   if (verification.status === 'approved') return `<h1>GOV Verified</h1><p>Your school has been approved.</p><a class="btn f" href="#dashboard">Back to dashboard</a>`;
-  if (verification.status === 'pending') return `<h1>Waiting for review</h1><p>GOV is checking your documents. You can add classes and teachers meanwhile. Publishing opens after approval.</p><a class="btn f" href="#dashboard">Continue</a>`;
+  if (verification.status === 'pending') return `<h1>Waiting for review</h1><p>GOV is checking your verification. You can add classes and teachers meanwhile. Publishing opens after approval.</p><a class="btn f" href="#dashboard">Continue</a>`;
+  if (window.GOV_CONFIG?.diditEnabled) return `${stp(3)}<h1>Verify with Didit</h1>${verification.status === 'rejected' ? `<div class="banner"><span>Rejected: ${esc(verification.reason)}</span></div>` : ''}<p class="mut">Use your Nigerian NIN in Didit’s secure verification flow and complete its live face check. GOV does not ask you to upload a selfie or identity photo.</p><p class="mut" id="er"></p><button class="btn f" id="kycBtn" onclick="submitKyc()">Continue to Didit verification</button><button class="btn o f" onclick="skipKyc()">Skip for now</button>`;
   return `${stp(3)}<h1>Apply for GOV Verified</h1><p class="mut">A person at GOV reviews every application. Your documents are private.</p>${verification.status === 'rejected' ? `<div class="banner"><span>Rejected: ${esc(verification.reason)}</span></div>` : ''}
   <label for="rc">CAC RC or Business Name number</label><input id="rc" placeholder="Registration number"><label for="cf">CAC certificate</label><input id="cf" type="file" accept="image/png,image/jpeg,image/webp,application/pdf"><label for="nin">Owner NIN or BVN</label><input id="nin" inputmode="numeric" maxlength="11" placeholder="11 digits"><label for="sf">Selfie</label><input id="sf" type="file" accept="image/png,image/jpeg,image/webp" capture="user">
   <div class="box" style="margin-top:14px"><b>School location</b><p class="mut">Stand inside the school. Open GOV over HTTPS in your browser, allow precise device location, and capture an accurate pin (300 m or better). Add the school address or city in School details so the reviewer can compare it with the map.</p><button type="button" class="btn" onclick="captureLocation()">Capture device location</button><p id="locStatus" class="mut" role="status" aria-live="polite">${S.u.loc ? `Captured: ${S.u.loc.lat}, ${S.u.loc.lng} · ±${S.u.loc.acc || '?'} m · ${esc(S.u.addr || S.u.city || 'Add a school address or city before submitting')}` : 'Not captured. Location is requested only when you tap the button.'}</p><a href="#business">Check school address</a></div><p class="mut" id="er"></p>
@@ -499,7 +507,7 @@ R.verify = () => {
    30-minute token; it lives in sessionStorage only, so closing the tab signs the student out. */
 PUB.push('student');
 const ST_KEY = 'govStudentSession';
-let stProfile = null, stChallenge = '', stForm = null;
+let stProfile = null, stForm = null;
 const stSaved = () => { try { return sessionStorage.getItem(ST_KEY) || ''; } catch { return ''; } };
 const stStore = (t) => { try { t ? sessionStorage.setItem(ST_KEY, t) : sessionStorage.removeItem(ST_KEY); } catch { /* private mode: the session simply will not survive a reload */ } };
 const stSchoolFromUrl = () => (typeof urlSchool === 'function' ? urlSchool() : '');
@@ -507,10 +515,10 @@ const stBusy = (id, on, label) => { const b = $(id); if (b) { b.disabled = on; i
 const stSay = (t) => { if ($('er')) { $('er').textContent = t; $('er').style.color = 'var(--red)'; } };
 R.student = () => {
   const here = stSchoolFromUrl();
-  if (!here) return `<a href="#landing">‹ GOV home</a><h1>Student portal</h1><div class="box" style="padding:16px 18px"><p><b>Each school has its own student portal.</b></p><p class="mut">Open the student portal link your school shared with you. It looks like <b>govhub.ng/?school=…#student</b>. If you do not have it, ask the school office, or find your school and open its website.</p><a class="btn f" href="#map">Find my school</a></div>`;
+  if (!here) return `<main class="st-shell"><header class="st-header"><a href="#landing" class="st-back">‹ GOV home</a><span class="st-kicker">STUDENT PORTAL</span><h1>Your school portal</h1><p>Open the student portal link shared by your school to sign in to its secure portal.</p></header><section class="st-login"><div class="st-login-art"><span class="st-icon" aria-hidden="true">↗</span><h2>Your school, your records.</h2><p>Each school has a private portal for its students. Your link looks like <b>govhub.ng/?school=school-id#student</b>.</p></div><div class="st-login-form"><h2>School link required</h2><p class="mut">Ask your school office for the student portal link. This page does not search or switch between schools.</p></div></section></main>`;
   setTimeout(stStart, 0);
   const u = S.u && S.u.biz ? S.u : null;
-  return `${u ? `<a href="#site">‹ ${esc(u.biz)} website</a>` : '<a href="#landing">‹ GOV home</a>'}<h1>${u ? esc(u.biz) + ' student portal' : 'Student portal'}</h1><p>Your full profile: details, courses, results and fee payments, all in one place.</p><div id="stBox"><p class="mut">Loading…</p></div>`;
+  return `<main class="st-shell"><header class="st-header">${u ? `<a href="#site" class="st-back">‹ ${esc(u.biz)} website</a>` : '<a href="#landing" class="st-back">‹ GOV home</a>'}<span class="st-kicker">STUDENT PORTAL</span><h1>${u ? esc(u.biz) : 'Your school portal'}</h1><p>Sign in with your full name and the parent phone number registered with your school.</p></header><div id="stBox"><div class="st-loading"><span class="st-spinner" aria-hidden="true"></span><span>Opening your secure portal…</span></div></div></main>`;
 };
 async function stStart() {
   if (!$('stBox')) return;
@@ -527,7 +535,8 @@ async function stStart() {
 }
 function stLogin(notice) {
   const box = $('stBox'); if (!box) return;
-  box.innerHTML = `${notice ? `<div class="banner"><span>${esc(notice)}</span></div>` : ''}<div class="box" style="padding:12px 18px 18px"><label for="stName">Student full name</label><input id="stName" autocomplete="off" placeholder="Exactly as the school registered it" value="${esc((stForm && stForm.student) || '')}"><label for="stPhone">Parent or guardian phone</label><input id="stPhone" inputmode="tel" autocomplete="tel" placeholder="The number the school has on file" value="${esc((stForm && stForm.phone) || '')}"><p class="mut" id="er" role="alert" aria-live="polite"></p><button class="btn f" id="stGo" onclick="stSubmit()">Sign in</button></div><p class="portal-help"><b>Privacy:</b> we only show a record when the name and parent phone match this school’s register.</p>`;
+  const schoolName = S.u?.biz || 'your school';
+  box.innerHTML = `<section class="st-login">${notice ? `<div class="banner st-notice"><span>${esc(notice)}</span></div>` : ''}<div class="st-login-art"><span class="st-icon" aria-hidden="true">✓</span><h2>Welcome back</h2><p>View your profile, published results and school fee statements in one place.</p><div class="st-school-tag">${esc(schoolName)} · Private student access</div></div><form class="st-login-form" onsubmit="stSubmit();return false"><span class="st-kicker">SECURE SIGN IN</span><h2>Access your portal</h2><p class="mut">Enter the details the school has on file. Both fields are required.</p><label for="stName">Student’s full name</label><input id="stName" name="student" autocomplete="name" placeholder="First and last name" required value="${esc((stForm && stForm.student) || '')}"><label for="stPhone">Registered parent / guardian phone</label><input id="stPhone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="e.g. 0803 123 4567" required value="${esc((stForm && stForm.phone) || '')}"><p class="mut st-error" id="er" role="alert" aria-live="polite"></p><button class="btn f st-submit" id="stGo" type="submit">Sign in securely <span aria-hidden="true">→</span></button><div class="st-privacy"><span aria-hidden="true">▣</span><span>Your details are matched only against this school’s register. The phone number is never displayed in full.</span></div></form></section>`;
   box.querySelectorAll('input').forEach((i) => i.addEventListener('keydown', (e) => { if (e.key === 'Enter') stSubmit(); }));
 }
 window.stLogin = stLogin;
@@ -540,41 +549,32 @@ window.stSubmit = async () => {
   stForm = { schoolId, student, phone }; stSay('');
   stBusy('stGo', true, 'Checking…');
   try {
-    const sms = (await api('/public/school?schoolId=' + encodeURIComponent(schoolId))).otp;
-    if (sms) { stChallenge = (await post('/public/student/otp', stForm)).challenge; return stCodeStep(); }
     stFinish(await post('/public/student/login', stForm));
   } catch (e) { stBusy('stGo', false, 'Sign in'); stSay(e.message || 'Something went wrong. Please try again.'); }
 };
-function stCodeStep() {
-  const box = $('stBox'); if (!box) return;
-  box.innerHTML = `<div class="box" style="padding:12px 18px 18px"><p>If those details match a student on the register, we sent a 6-digit code by SMS to the parent or guardian phone. It works once and expires in 10 minutes.</p><label for="stCode">SMS code</label><input id="stCode" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="6-digit code"><p class="mut" id="er" role="alert" aria-live="polite"></p><button class="btn f" id="stVerify" onclick="stVerify()">Verify and sign in</button><button class="btn o f" onclick="stLogin()">Use different details</button></div>`;
-  $('stCode').addEventListener('keydown', (e) => { if (e.key === 'Enter') stVerify(); }); $('stCode').focus();
-}
-window.stVerify = async () => {
-  const code = $('stCode').value.replace(/\D/g, '');
-  if (code.length !== 6) return stSay('Enter the 6-digit code from the SMS.');
-  stBusy('stVerify', true, 'Checking…');
-  try { stFinish(await post('/public/student/login', { ...stForm, challenge: stChallenge, code })); }
-  catch (e) { stBusy('stVerify', false, 'Verify and sign in'); stSay(e.status === 404 ? e.message : (e.message || 'That code did not work.')); }
-};
-function stFinish(r) { stStore(r.token); stProfile = r.profile; stChallenge = ''; stForm = null; stShow(); window.scrollTo(0, 0); }
-window.stSignOut = () => { stStore(null); stProfile = null; stForm = null; stChallenge = ''; draw(); };
+function stFinish(r) { stStore(r.token); stProfile = r.profile; stForm = null; stShow(); window.scrollTo(0, 0); }
+window.stSignOut = () => { stStore(null); stProfile = null; stForm = null; draw(); };
 const stExpired = () => { stStore(null); stProfile = null; stLogin('Your session ended for your privacy. Please sign in again.'); };
 function stShow() {
   const box = $('stBox'); if (!box || !stProfile) return;
   setTimeout(stFees, 0); setTimeout(stAfterPayment, 0);
   const p = stProfile, s = p.student, sch = p.school, res = p.results || [], last = res[0];
-  const rows = [['Class', s.className], ['Class teacher', s.classTeacher], ['Term', `${s.term} · ${s.session}`], ['Admission number', s.admissionNo], ['Age', s.age], ['Sex', s.sex], ['Height', s.height], ['Weight', s.weight], ['Guardian phone on file', s.guardianPhone]].filter((r) => r[1]);
   const courses = (p.courses && p.courses.subjects) || [];
   const pos = (n) => { const m = n % 100, t = n % 10; return n + (m >= 11 && m <= 13 ? 'th' : t === 1 ? 'st' : t === 2 ? 'nd' : t === 3 ? 'rd' : 'th'); };
-  const stat = (v, l) => `<div class="stat"><b>${esc(v)}</b><span class="mut">${esc(l)}</span></div>`;
-  box.innerHTML = `<section class="stp-hero"><span class="stp-av" aria-hidden="true">${esc((s.name || '?')[0].toUpperCase())}</span><div class="stp-id"><h2>${esc(s.name)}</h2><p class="mut">${esc(s.className)} · ${esc(sch.biz)}</p></div>${sch.kyc === 'Verified' ? '<span class="pill">Verified school</span>' : ''}</section>
-${last ? `<div class="g2">${last.average !== null ? stat(last.average + '%', 'Latest average') : ''}${stat(pos(last.position) + ' of ' + last.size, 'Class position')}${last.attendance && last.daysOpen ? stat(last.attendance + ' / ' + last.daysOpen, 'Days present') : ''}${stat(last.term, last.session)}</div>` : ''}
-<h2>Student details</h2><div class="box">${rows.map((r) => `<div class="row"><span class="mut">${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join('')}</div>
-${(p.siblings || []).length ? `<h2>Your other children here</h2><div class="box" style="padding:12px 18px"><div style="display:flex;flex-wrap:wrap;gap:8px">${p.siblings.map((x) => `<button class="btn o s" onclick="stSwitch('${esc(x.name).replace(/'/g, '&#39;')}')">${esc(x.name)} · ${esc(x.className)}</button>`).join('')}</div></div>` : ''}<h2>Courses offered</h2><div class="box" style="padding:12px 18px">${courses.length ? `<p class="mut" style="margin:0 0 8px">${esc(p.courses.className)} · ${esc(p.courses.term)} · ${esc(p.courses.session)}</p><div style="display:flex;flex-wrap:wrap;gap:8px">${courses.map((c) => `<span class="pill">${esc(c)}</span>`).join('')}</div>` : '<p class="mut" style="margin:0">The school has not listed courses for this class yet.</p>'}</div>
-<h2>Fees and payment history</h2><div id="stFees"><p class="mut">Loading…</p></div>
-<h2>Results</h2>${res.length ? `<div class="box">${res.map((x, i) => `<div class="row"><div><b>${esc(x.term)} · ${esc(x.session)}</b><div class="mut">${esc(x.className)} · ${x.average !== null ? x.average + '% average · ' : ''}${pos(x.position)} of ${x.size}${x.promoted ? ' · Promoted to ' + esc(x.promoted) : ''}</div></div><button class="btn s" onclick="stReport(${i})">View report</button></div>`).join('')}</div>` : `<div class="box"><p class="mut">No results have been published for ${esc(s.name.split(' ')[0])} yet. They appear here as soon as the school publishes them.</p></div>`}
-<div id="stReport"></div><div class="box" style="margin-top:16px;padding:12px 18px"><p class="mut" style="margin:0 0 10px">You are signed in for up to 30 minutes. Sign out when you finish, especially on a shared phone or computer.</p><button class="btn o f" onclick="stSignOut()">Sign out</button></div>`;
+  const stat = (v, l, cls = '') => `<div class="st-stat ${cls}"><span>${esc(l)}</span><b>${esc(v)}</b></div>`;
+  const logo = sch.logo ? `<img class="st-school-logo" src="${esc(sch.logo)}" alt="">` : `<span class="st-school-logo st-school-monogram" aria-hidden="true">${esc((sch.biz || 'S')[0].toUpperCase())}</span>`;
+  const detailRows = [['Current class', s.className], ['Class teacher', s.classTeacher], ['Current term', `${s.term} · ${s.session}`], ['Admission number', s.admissionNo], ['Registered parent phone', s.guardianPhone]].filter((r) => r[1]);
+  box.innerHTML = `<section class="st-dashboard-head"><div class="st-brand">${logo}<div><span class="st-kicker">STUDENT PORTAL</span><h2>${esc(sch.biz)}</h2></div>${sch.kyc === 'Verified' ? '<span class="st-verified">✓ Verified school</span>' : ''}</div><div class="st-welcome"><div><span class="st-kicker">YOUR PERSONAL SPACE</span><h1>Hello, ${esc((s.name || '').split(' ')[0])}</h1><p>Here’s your school profile, results and account activity.</p></div><button class="btn o st-signout" onclick="stSignOut()">Sign out</button></div></section>
+<section class="st-student-card"><span class="st-avatar" aria-hidden="true">${esc((s.name || '?')[0].toUpperCase())}</span><div class="st-student-name"><span class="st-kicker">STUDENT PROFILE</span><h2>${esc(s.name)}</h2><p>${esc(s.className)}${s.classTeacher ? ` · Class teacher ${esc(s.classTeacher)}` : ''}</p></div><span class="st-enrolment ${s.enrolled ? 'is-current' : ''}">${s.enrolled ? 'Current student' : 'Former student'}</span></section>
+<section class="st-stats">${last && last.average !== null ? stat(last.average + '%', 'Latest average', 'st-stat-primary') : stat(String(res.length), 'Published reports', 'st-stat-primary')}${last ? stat(pos(last.position) + ' / ' + last.size, 'Class position') : stat('—', 'Class position')}${last?.attendance && last?.daysOpen ? stat(last.attendance + ' / ' + last.daysOpen, 'Days present') : stat(String(res.length), 'Published reports')}</section>
+<div class="st-grid"><div class="st-main-column">
+<section class="st-card" aria-labelledby="stResultsTitle"><div class="st-card-head"><div><span class="st-kicker">ACADEMIC RECORD</span><h2 id="stResultsTitle">Published results</h2></div><span class="st-card-icon" aria-hidden="true">▤</span></div>${res.length ? `<div class="st-result-list">${res.map((x, i) => `<article class="st-result"><span class="st-result-mark" aria-hidden="true">✓</span><div class="st-result-info"><b>${esc(x.term)} · ${esc(x.session)}</b><span>${esc(x.className)}${x.average !== null ? ` · ${x.average}% average` : ''}</span><small>${pos(x.position)} of ${x.size}${x.promoted ? ` · Promoted to ${esc(x.promoted)}` : ''}</small></div><button class="btn o s" onclick="stReport(${i})">View report <span aria-hidden="true">→</span></button></article>`).join('')}</div>` : `<div class="st-empty"><span aria-hidden="true">▤</span><b>No published results yet</b><p>When your school publishes a report, it will appear here.</p></div>`}<div id="stReport"></div></section>
+<section class="st-card" aria-labelledby="stFeesTitle"><div class="st-card-head"><div><span class="st-kicker">SCHOOL ACCOUNT</span><h2 id="stFeesTitle">Fees & payments</h2></div><button class="btn o s" onclick="stFees()">Refresh</button></div><div id="stFees"><div class="st-loading"><span class="st-spinner" aria-hidden="true"></span><span>Loading fee statement…</span></div></div></section>
+</div><aside class="st-side-column">
+<section class="st-card"><div class="st-card-head"><div><span class="st-kicker">AT A GLANCE</span><h2>My details</h2></div><span class="st-card-icon" aria-hidden="true">◎</span></div><dl class="st-details">${detailRows.map((r) => `<div><dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd></div>`).join('')}</dl></section>
+<section class="st-card"><div class="st-card-head"><div><span class="st-kicker">LEARNING</span><h2>My courses</h2></div><span class="st-card-icon" aria-hidden="true">⌂</span></div><p class="st-term">${esc(p.courses?.className || s.className)} · ${esc(p.courses?.term || s.term)} · ${esc(p.courses?.session || s.session)}</p>${courses.length ? `<div class="st-course-list">${courses.map((c) => `<span>${esc(c)}</span>`).join('')}</div>` : '<p class="st-muted">Your school has not listed courses for this class yet.</p>'}</section>
+<section class="st-security"><span aria-hidden="true">◈</span><div><b>Your information is private</b><p>Only you can access this portal with the registered parent phone. Sign out on shared devices.</p><span>Session expires after 30 minutes</span></div></section>
+</aside></div>`;
 }
 
 const stMoney = (n) => '₦' + Number(n || 0).toLocaleString('en-NG');
@@ -582,15 +582,14 @@ async function stFees() {
   const el = $('stFees'); if (!el) return;
   try {
     const d = await post('/public/student/fees', { token: stSaved() });
-    if (!d.invoices.length) { el.innerHTML = '<div class="box"><p class="mut">The school has not issued a fee invoice for this student yet.</p></div>'; return; }
-    el.innerHTML = d.invoices.map((i) => `<div class="box" style="padding:12px 18px;margin-bottom:12px"><div class="row" style="padding-top:0"><div><b>${esc(i.term)} · ${esc(i.session)}</b><div class="mut">${esc(i.className)}</div></div><b>${stMoney(i.total)}</b></div>${i.items.map((x) => `<div class="row"><span class="mut">${esc(x.name)}</span><span>${stMoney(x.amount)}</span></div>`).join('')}<div class="row"><span class="mut">Paid</span><b>${stMoney(i.paid)}</b></div><div class="row"><span class="mut">Balance</span><b>${i.remaining ? stMoney(i.remaining) : 'Fully paid'}</b></div>${i.payments.length ? `<p class="mut" style="margin:10px 0 4px">Payment history</p>${i.payments.map((x) => `<div class="row"><div><b>${stMoney(x.amount)}</b><div class="mut">${esc(x.method)}${x.receipt ? ' · ' + esc(x.receipt) : ''}</div></div><span class="mut">${esc(String(x.date || '').slice(0, 10))}</span></div>`).join('')}` : ''}${i.remaining && d.canPay ? `<label for="stAmt-${esc(i.id)}">Amount to pay (₦)</label><input id="stAmt-${esc(i.id)}" type="number" min="100" max="${i.remaining}" value="${i.remaining}" inputmode="numeric"><button class="btn f" onclick="stPay('${esc(i.id)}')">Pay with Paystack</button>` : i.remaining ? '<p class="mut">This school has not switched on online payment. Please pay at the school office.</p>' : ''}</div>`).join('') + '<p class="mut">Just paid? Your receipt appears here within a minute. <a href="#student" onclick="stFees();return false">Refresh</a> · <a href="#student" onclick="stPrint();return false">Print statement</a></p>';
-  } catch (e) { if (e.code === 'expired') return stExpired(); el.innerHTML = `<div class="box"><p class="mut">${esc(msg(e))}</p></div>`; }
+    if (!d.invoices.length) { el.innerHTML = '<div class="st-empty"><span aria-hidden="true">₦</span><b>No fee statement yet</b><p>Your school invoices will appear here when they are issued.</p></div>'; return; }
+    el.innerHTML = d.invoices.map((i) => {
+      const paidPct = i.total > 0 ? Math.min(100, Math.round(i.paid / i.total * 100)) : 0;
+      return `<article class="st-invoice"><div class="st-invoice-head"><div><b>${esc(i.term)} · ${esc(i.session)}</b><span>${esc(i.className)}</span></div><span class="st-fee-status ${i.remaining ? 'has-balance' : 'is-paid'}">${i.remaining ? 'Balance due' : 'Paid'}</span></div><div class="st-fee-items">${i.items.map((x) => `<div><span>${esc(x.name)}</span><b>${stMoney(x.amount)}</b></div>`).join('')}</div><div class="st-fee-total"><span>Total invoice</span><b>${stMoney(i.total)}</b></div><div class="st-fee-progress"><div><span>Paid ${stMoney(i.paid)}</span><b>${i.remaining ? `Balance ${stMoney(i.remaining)}` : 'Fully paid'}</b></div><span class="st-progress-track"><i style="width:${paidPct}%"></i></span></div>${i.payments.length ? `<details class="st-payment-history"><summary>Payment history · ${i.payments.length}</summary>${i.payments.map((x) => `<div class="st-payment-row"><div><b>${stMoney(x.amount)}</b><span>${esc(x.method)}${x.receipt ? ` · ${esc(x.receipt)}` : ''}</span></div><time>${esc(String(x.date || '').slice(0, 10))}</time></div>`).join('')}</details>` : ''}${i.remaining && d.canPay ? `<div class="st-pay-action"><label for="stAmt-${esc(i.id)}">Amount to pay (₦)</label><div><input id="stAmt-${esc(i.id)}" type="number" min="100" max="${i.remaining}" value="${i.remaining}" inputmode="numeric"><button class="btn f" onclick="stPay('${esc(i.id)}')">Pay securely</button></div></div>` : i.remaining ? '<p class="st-muted">Online payment is not enabled for this school. Please pay at the school office.</p>' : ''}</article>`;
+    }).join('') + '<div class="st-fee-footer"><span>Receipts update after the school confirms payment.</span><button class="btn o s" onclick="stPrint()">Print statement</button></div>';
+  } catch (e) { if (e.code === 'expired') return stExpired(); el.innerHTML = `<div class="st-empty"><b>Fee statement unavailable</b><p>${esc(msg(e))}</p><button class="btn o s" onclick="stFees()">Try again</button></div>`; }
 }
 window.stFees = stFees;
-window.stSwitch = async (name) => {
-  try { stFinish(await post('/public/student/switch', { token: stSaved(), student: name })); }
-  catch (e) { if (e.code === 'expired') return stExpired(); alertT(msg(e)); }
-};
 // Paystack sends the parent back here. The payment is recorded when Paystack confirms it, usually within seconds.
 function stAfterPayment() {
   const q = new URLSearchParams(location.search);
@@ -604,7 +603,7 @@ function stAfterPayment() {
 window.stPrint = () => {
   const src = $('stFees'); if (!src || !stProfile) return;
   const el = document.createElement('div'); el.className = 'print-target st-print';
-  el.innerHTML = `<h2>${esc(stProfile.school.name || '')}</h2><p><b>${esc(stProfile.student.name)}</b> · ${esc(stProfile.student.className || '')}</p><p>Fee statement · ${new Date().toISOString().slice(0, 10)}</p>${src.innerHTML.replace(/<button[\s\S]*?<\/button>/g, '').replace(/<input[^>]*>/g, '').replace(/<label[\s\S]*?<\/label>/g, '')}`;
+  el.innerHTML = `<h2>${esc(stProfile.school.biz || '')}</h2><p><b>${esc(stProfile.student.name)}</b> · ${esc(stProfile.student.className || '')}</p><p>Fee statement · ${new Date().toISOString().slice(0, 10)}</p>${src.innerHTML.replace(/<button[\s\S]*?<\/button>/g, '').replace(/<input[^>]*>/g, '').replace(/<label[\s\S]*?<\/label>/g, '')}`;
   document.body.appendChild(el); document.body.classList.add('printing');
   const done = () => { document.body.classList.remove('printing'); el.remove(); removeEventListener('afterprint', done); };
   addEventListener('afterprint', done, { once: true }); window.print(); setTimeout(done, 2500);
@@ -634,7 +633,7 @@ R.privacy = () => `<h1>Privacy notice</h1><p>How GOV handles personal informatio
 <h2>Why GOV uses it</h2><p>To run school accounts, let teachers submit results, let owners review and publish them, let parents and students see published results, verify schools and documents, record school fee payments, send SMS codes, keep the platform secure and prevent fraud, and meet legal obligations. Our lawful bases are performing the service the school has asked for, our legitimate interest in security and fraud prevention, legal obligation, and consent where it is needed, for example when you tap the button to capture a location. GOV does not sell personal information, show advertising, or use pupil records for profiling or any unrelated purpose.</p>
 <h2>Who can see it</h2><ul><li>A school sees its own records, and a teacher sees only the class assigned to them.</li><li>A parent sees one child’s published report. A student who signs in to the student portal sees only their own profile and published results.</li><li>GOV reviewers see verification documents, and each access is logged.</li><li>Public school pages show only what the school has chosen to publish.</li><li>Anyone who holds a result’s verification code or QR code can see that result’s details: school, student name, class, term, scores and average. Share the code only with people who should see it.</li></ul>
 <h2>Service providers</h2><p>GOV uses providers to run the service and gives each only what it needs: Microsoft Azure for hosting, database and file storage; Google Firebase for sign-in; Termii for SMS codes; Paystack for payments; Sentry for error monitoring; and an identity-verification partner when school verification uses one. The school map loads map tiles from OpenStreetMap, which sees your browser’s IP address when you open it. Some providers process data outside Nigeria. Where that happens, GOV relies on the safeguards the NDPA allows.</p>
-<h2>Student portal and result checker</h2><p>To sign in you give the student’s full name and the parent or guardian phone number registered with the school. When the school’s SMS service is on, we also send a one-time code that works once and expires after 10 minutes. Wrong details and repeated attempts are limited. Your signed-in session is kept only in your browser, ends when you sign out or close the tab, and expires after 30 minutes. The portal shows the guardian phone number only in part.</p>
+<h2>Student portal and result checker</h2><p>To sign in to a school’s student portal, you enter the student’s full name and the parent or guardian phone number registered with that school. This opens only that student’s own profile, not other students registered to the same phone. Wrong details and repeated attempts are limited. Your signed-in session is kept only in your browser, ends when you sign out or close the tab, and expires after 30 minutes. The portal shows the guardian phone number only in part. The separate result checker may request a one-time SMS code when the school’s SMS service is on.</p>
 <h2>Children’s information</h2><p>Pupil records concern children. Schools must have a lawful basis, and where needed the consent of a parent or guardian, before they add a child’s details to GOV. GOV does not contact children, advertise to them or build profiles of them.</p>
 <h2>How long it is kept</h2><ul><li>Pupil reports stay while the school keeps them. Owners can archive or delete old terms and remove a guardian phone number when a student leaves.</li><li>SMS codes expire within minutes and are then deleted.</li><li>Enquiries stay until the school removes them or the school account is deleted.</li><li>Verification documents are kept only as long as review, appeals or the law require.</li><li>When a school owner deletes the school in Settings, its records, public files and private files are removed. Backup copies may take a limited time to expire.</li></ul>
 <h2>Security</h2><p>GOV uses encrypted connections, role-based access, private file storage with short-lived links, encrypted storage of NIN and BVN numbers, rate limits on lookups and sign-in attempts, and logs of reviewer access. No online service is perfectly secure. If a breach puts your rights at risk we will act quickly and notify the people and the Nigeria Data Protection Commission as the NDPA requires.</p>

@@ -44,6 +44,15 @@ function createService({ db, env, sms, blobs, didit, seo, pdfText, ocr, psFetch:
   const needPlatform = (user) => { if (!isPlatform(user)) fail(403, 'GOV platform owner access required'); };
   const statusOf = (r) => r.verification?.status || 'unverified';
   const diditStatus = (status) => ({ Approved: 'approved', Declined: 'rejected', Abandoned: 'rejected', Expired: 'rejected', 'Kyc Expired': 'rejected', 'In Review': 'pending', 'In Progress': 'pending', Resubmitted: 'pending', 'Awaiting User': 'pending', 'Not Started': 'pending' }[String(status || '')] || 'pending');
+  const diditApprovalChecks = (decision) => {
+    const liveness = Array.isArray(decision?.liveness_checks) && decision.liveness_checks.some((check) => String(check.status || '').toLowerCase() === 'approved');
+    const nin = Array.isArray(decision?.database_validations) && decision.database_validations.some((check) => {
+      const services = Array.isArray(check.validations) ? check.validations : [];
+      const nationalId = check.service_id === 'nga_national_id' || services.some((service) => service.service_id === 'nga_national_id' && service.outcome_code === 'MATCH');
+      return nationalId && String(check.status || '').toLowerCase() === 'approved' && check.issuing_state === 'NGA' && check.match_type === 'full_match';
+    });
+    return liveness && nin;
+  };
 
   // Best-effort, per instance. Add Front Door WAF rate rules as well.
   const hits = new Map();
@@ -243,7 +252,7 @@ function createService({ db, env, sms, blobs, didit, seo, pdfText, ocr, psFetch:
       callback_method: 'both',
       metadata: { schoolId: mine.id, ownerId: user.sub },
       language: env.DIDIT_LANGUAGE || 'en',
-      expected_details: { id_country: env.DIDIT_ID_COUNTRY || 'NGA', identification_number_type: env.DIDIT_ID_TYPE || 'NIN' }
+      expected_details: { id_country: 'NGA' }
     });
     await mutate(mine.id, (r) => {
       r.verification = { ...(r.verification || {}), provider: 'didit', diditSessionId: session.session_id, status: 'pending', submittedAt: now() };
@@ -254,6 +263,7 @@ function createService({ db, env, sms, blobs, didit, seo, pdfText, ocr, psFetch:
 
   // Manual verification for the GOV Verified badge
   add('POST', 'verification', 'user', async ({ user, body }) => {
+    if (didit) fail(400, 'Use Didit to verify your NIN and complete the live face check. Do not upload identity photos.');
     const mine = await needOwned(user), rc = pub.clean(String(body.rc || '').trim()).slice(0, 40), nin = String(body.nin || '').replace(/\D/g, '');
     const folder = `kyc/${safeId(user.sub)}/`, ok = (n) => typeof n === 'string' && n.startsWith(folder) && !n.includes('..');
     if (!rc || nin.length !== 11 || !ok(body.certificate) || !ok(body.selfie)) fail(400, 'Add the CAC number and certificate, an 11-digit NIN/BVN and a selfie');
@@ -376,12 +386,14 @@ function createService({ db, env, sms, blobs, didit, seo, pdfText, ocr, psFetch:
     const schoolId = safeId(body.vendor_data || body.metadata?.schoolId || body.metadata?.school_id);
     const r = await school(schoolId);
     if (r && body.session_id && r.verification?.diditSessionId === body.session_id) {
-      const mapped = diditStatus(body.status || body.decision?.status);
+      const remoteStatus = body.status || body.decision?.status;
+      let mapped = diditStatus(remoteStatus);
+      if (mapped === 'approved' && !diditApprovalChecks(body.decision || body)) mapped = 'rejected';
       await mutate(r.id, (current) => {
-        current.verification = { ...(current.verification || {}), provider: 'didit', diditSessionId: body.session_id, status: mapped, diditStatus: String(body.status || body.decision?.status || ''), updatedAt: now() };
+        current.verification = { ...(current.verification || {}), provider: 'didit', diditSessionId: body.session_id, status: mapped, reason: mapped === 'rejected' && String(remoteStatus || '').toLowerCase() === 'approved' ? 'Didit must confirm a full Nigerian NIN match and a live face check' : '', diditStatus: String(remoteStatus || ''), updatedAt: now() };
         current.state.u.kyc = KYC[mapped];
         if (mapped === 'approved') notify(current.state, 'Your school is now GOV Verified', 'Didit');
-        if (mapped === 'rejected') notify(current.state, 'Didit verification was not approved. Please review and resubmit.', 'Didit');
+        if (mapped === 'rejected') notify(current.state, current.verification.reason ? `Didit verification was not approved. ${current.verification.reason}.` : 'Didit verification was not approved. Please review and resubmit.', 'Didit');
       });
     }
     await db.create({ id: `didit_event_${eventId}`, type: 'didit_event', eventId, schoolId, at: now(), ttl: 86400 });
@@ -420,11 +432,10 @@ function createService({ db, env, sms, blobs, didit, seo, pdfText, ocr, psFetch:
     if (m.length !== 1) fail(404, NOMATCH);
     return report(r, m[0]);
   });
-  // Student profile portal: full name + the guardian phone on the school register (+ SMS code when SMS is on).
+  // Student profile portal: school-scoped full name + the guardian phone on the school register.
   // The browser holds an encrypted, expiring token; it names no one in plain text and the profile is rebuilt from the school record on every request.
   const STUDENT_NOMATCH = 'We could not match those details to a student on this school’s register. Check the full name and the parent phone number the school has on file.';
   const phone10 = (v) => String(v || '').replace(/\D/g, '').slice(-10);
-  const studentKey = (b) => ['student', safeId(b.schoolId), pub.norm(b.student), phone10(b.phone)].join('|');
   const studentToken = (sid, student, phone) => encrypt(JSON.stringify({ v: 1, sid, student: pub.norm(student), phone: phone10(phone), exp: Date.now() + 30 * 60000 }));
   const studentSession = async (body, ip) => {
     let d = null; try { d = JSON.parse(decrypt(String(body.token || ''))); } catch { /* tampered or not a token */ }
@@ -434,49 +445,18 @@ function createService({ db, env, sms, blobs, didit, seo, pdfText, ocr, psFetch:
     if (!matches.length) fail(401, 'Your session has ended. Please sign in again.', 'expired');
     return { r, who: d, matches };
   };
-  // Other children at the same school registered under the same guardian phone.
-  const siblingsOf = (r, phone, student) => {
-    const seen = new Set(), out = [];
-    for (const c of r.state.classes || []) (c.stu || []).forEach((name, k) => { const n = pub.norm(name); if (n !== student && phone10((c.parent || {})[k]) === phone && !seen.has(n)) { seen.add(n); out.push({ name, className: c.n }); } });
-    return out;
-  };
-  add('POST', 'public/student/switch', 'none', async ({ body, ip }) => {
-    const { r, who } = await studentSession(body, ip), name = String(body.student || '');
-    const matches = pub.studentMatches(r.state, { student: name, phone: who.phone });
-    if (!matches.length) fail(404, 'That student is not linked to your phone number');
-    const profile = pub.studentProfile(r.state, matches); profile.school.kyc = KYC[statusOf(r)]; profile.siblings = siblingsOf(r, who.phone, pub.norm(name));
-    return { token: studentToken(r.id, name, who.phone), profile };
-  });
-  add('POST', 'public/student/otp', 'none', async ({ body, ip }) => {
-    if (!sms) fail(400, 'SMS codes are not switched on');
-    const phone = phone10(body.phone);
-    await limit(`stotp:${phone}`, 3, 60); await limit(`stotpip:${ip}`, 10, 60);
-    const challenge = crypto.randomBytes(16).toString('hex'), r = await school(body.schoolId), m = r ? pub.studentMatches(r.state, body) : [];
-    if (m.length) {
-      const code = String(crypto.randomInt(0, 1e6)).padStart(6, '0');
-      await db.upsert({ id: `otp_${challenge}`, type: 'otp', schoolId: safeId(body.schoolId), key: mac(studentKey(body)), codeHash: mac(challenge + code), expires: Date.now() + 10 * 60000, tries: 0, ttl: 900 });
-      await sms(`234${phone}`, `Your GOV student portal code is ${code}. It expires in 10 minutes.`);
-    }
-    return { challenge };
-  });
   add('POST', 'public/student/login', 'none', async ({ body, ip }) => {
     const sid = safeId(body.schoolId);
     if (!sid || pub.norm(body.student).length < 3 || phone10(body.phone).length < 10) fail(400, 'Enter the student’s full name and the parent phone number.');
     await limit(`stlogin:${sid}:${pub.norm(body.student)}`, 8); await limit(`stloginip:${ip}`, 40);
     const r = await school(sid);
-    if (sms) {
-      const d = /^[a-f0-9]{32}$/.test(body.challenge || '') && await db.get(`otp_${body.challenge}`);
-      if (!d || d.expires < Date.now() || d.tries >= 5 || d.key !== mac(studentKey(body))) fail(403, 'That code is wrong or has expired');
-      if (d.codeHash !== mac(body.challenge + String(body.code || ''))) { await db.upsert({ ...d, tries: d.tries + 1 }); fail(403, 'That code is wrong or has expired'); }
-      await db.remove(d.id);
-    }
     const matches = r ? pub.studentMatches(r.state, body) : [];
     if (!matches.length) fail(404, STUDENT_NOMATCH);
-    const profile = pub.studentProfile(r.state, matches); profile.school.kyc = KYC[statusOf(r)]; profile.siblings = siblingsOf(r, phone10(body.phone), pub.norm(body.student));
+    const profile = pub.studentProfile(r.state, matches); profile.school.kyc = KYC[statusOf(r)];
     return { token: studentToken(sid, body.student, body.phone), profile };
   });
   add('POST', 'public/student/profile', 'none', async ({ body, ip }) => {
-    const { r, who, matches } = await studentSession(body, ip), profile = pub.studentProfile(r.state, matches); profile.school.kyc = KYC[statusOf(r)]; profile.siblings = siblingsOf(r, who.phone, who.student);
+    const { r, matches } = await studentSession(body, ip), profile = pub.studentProfile(r.state, matches); profile.school.kyc = KYC[statusOf(r)];
     return { profile };
   });
   add('POST', 'public/student/report', 'none', async ({ body, ip }) => {
@@ -835,6 +815,7 @@ function createService({ db, env, sms, blobs, didit, seo, pdfText, ocr, psFetch:
 
   add('POST', 'assets/upload-url', 'user', async ({ user, body }) => {
     const { filename, contentType, purpose } = body, kyc = purpose === 'kyc', credential = purpose === 'credential', schoolDoc = purpose === 'transcript', size = Number(body.size || 0), max = Number(env.MAX_UPLOAD_BYTES || 10485760);
+    if (kyc && didit) fail(400, 'Didit verification captures your NIN and face securely. Identity photos cannot be uploaded.');
     if (!filename || !(kyc ? /^(image\/(png|jpeg|webp)|application\/pdf)$/ : ((schoolDoc || credential) ? /^(image\/(png|jpeg|webp|gif)|application\/pdf)$/ : /^image\/(png|jpeg|webp|gif)$/)).test(contentType)) fail(400, 'That file type is not supported');
     if (size > max) fail(413, 'That file is too large');
     const mine = await owned(user), t = mine ? null : await teaching(user), d = new Date();
@@ -851,6 +832,7 @@ function createService({ db, env, sms, blobs, didit, seo, pdfText, ocr, psFetch:
 
   add('POST', 'assets/confirm', 'user', async ({ user, body }) => {
     const name = String(body.name || ''), kyc = body.purpose === 'kyc', credential = body.purpose === 'credential', schoolDoc = body.purpose === 'transcript', max = Number(env.MAX_UPLOAD_BYTES || 10485760);
+    if (kyc && didit) fail(400, 'Didit verification captures your NIN and face securely. Identity photos cannot be uploaded.');
     const mine = await owned(user), t = mine ? null : await teaching(user);
     if (credential && !mine) fail(403, 'Only the school owner can upload verification documents');
     const folder = kyc ? `kyc/${safeId(user.sub)}/` : credential ? `documents/${mine?.id || ''}/` : `${mine ? mine.id : `${t?.record.id || safeId(user.sub)}/teachers/${safeId(user.sub)}`}/`;
@@ -877,8 +859,8 @@ function createService({ db, env, sms, blobs, didit, seo, pdfText, ocr, psFetch:
     return { ok: true };
   });
 
-  async function handle(method, route, { user, body = {}, query = {}, ip = '' }) {
-    let r = routes[`${method} ${route}`], params = {};
+  async function handle(method, route, { user, body = {}, query = {}, params: suppliedParams = {}, ip = '' }) {
+    let r = routes[`${method} ${route}`], params = { ...suppliedParams };
     if (!r) {
       const actual = String(route).split('/');
       r = Object.values(routes).find((candidate) => {
