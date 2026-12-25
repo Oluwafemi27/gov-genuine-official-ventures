@@ -1,0 +1,58 @@
+name: GOV CI/CD
+on:
+  push: { branches: [main] }
+  pull_request:
+permissions: { id-token: write, contents: read }
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm }
+      - run: npm ci
+      - run: npm test
+  deploy:
+    needs: test
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    env:
+      STORAGE: ${{ vars.AZURE_STORAGE_ACCOUNT }}
+      SITE: ${{ vars.SITE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm }
+      - run: npm ci --omit=dev
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - uses: azure/functions-action@v1
+        with: { app-name: '${{ vars.AZURE_FUNCTION_APP_NAME }}', package: . }
+      - name: Publish website
+        env:
+          API_BASE: ${{ vars.API_BASE }}
+          FIREBASE_API_KEY: ${{ vars.FIREBASE_API_KEY }}
+          FIREBASE_AUTH_DOMAIN: ${{ vars.FIREBASE_AUTH_DOMAIN }}
+          FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
+          FIREBASE_APP_ID: ${{ vars.FIREBASE_APP_ID }}
+          SUPPORT_WHATSAPP: ${{ vars.SUPPORT_WHATSAPP }}
+          DIDIT_ENABLED: ${{ vars.DIDIT_ENABLED }}
+        run: |
+          : "${FIREBASE_API_KEY:?Set the FIREBASE_API_KEY repository variable}"
+          : "${FIREBASE_PROJECT_ID:?Set the FIREBASE_PROJECT_ID repository variable}"
+          node scripts/inline-design.js && mkdir site && cp -r index.html gov-frontend.js gov-features.js gov-cbt.js gov-ui.js gov-admin.js gov-templates.js gov-bursar.js gov-crm.js vendor site/
+          node scripts/check-site.js site
+          node -e 'const e=process.env;require("fs").writeFileSync("site/gov-config.js",`window.GOV_CONFIG=${JSON.stringify({apiBase:e.API_BASE||"/api",firebase:{apiKey:e.FIREBASE_API_KEY,authDomain:e.FIREBASE_AUTH_DOMAIN||e.FIREBASE_PROJECT_ID+".firebaseapp.com",projectId:e.FIREBASE_PROJECT_ID,appId:e.FIREBASE_APP_ID||""},supportWhatsApp:e.SUPPORT_WHATSAPP||"",diditEnabled:e.DIDIT_ENABLED==="true"})};\n`)'
+          az storage blob service-properties update --account-name "$STORAGE" --static-website --index-document index.html --404-document index.html --auth-mode login
+          az storage blob upload-batch --account-name "$STORAGE" -d '$web' -s site --overwrite --auth-mode login --content-cache-control 'public, max-age=300'
+      - name: Purge Front Door cache
+        if: ${{ vars.AZURE_RESOURCE_GROUP != '' && vars.FRONT_DOOR_PROFILE != '' }}
+        run: |
+          az afd endpoint purge -g "${{ vars.AZURE_RESOURCE_GROUP }}" --profile-name "${{ vars.FRONT_DOOR_PROFILE }}" --endpoint-name "${{ vars.FRONT_DOOR_ENDPOINT || 'gov-assets' }}" --content-paths '/*' --no-wait
+      - name: Smoke test
+        run: |
+          curl --fail --retry 5 --retry-delay 10 --retry-all-errors "$SITE/api/health"
+          curl --fail --retry 5 --retry-delay 10 --retry-all-errors "$SITE/api/public/schools"

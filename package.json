@@ -5,7 +5,7 @@
   "description": "GOV school management and verified result portal",
   "scripts": {
     "start": "func start",
-    "test": "node --check api/index.js",
+    "test": "node --check api/index.js && node --check gov-frontend.js && node --check gov-features.js && node --check gov-ui.js && node --check gov-admin.js && node --check gov-cbt.js && node --check gov-templates.js && node --check gov-bursar.js && node --check gov-crm.js && node test/check-html.js && node --test test/*.test.js",
     "deploy": "func azure functionapp publish ${AZURE_FUNCTION_APP_NAME}"
   },
   "engines": {
@@ -15,7 +15,12 @@
     "@azure/cosmos": "^4.2.0",
     "@azure/functions": "^4.5.0",
     "@azure/storage-blob": "^12.26.0",
-    "@sentry/node": "^9.14.0",
-    "jose": "^6.1.0"
+    "@sentry/node": "^11.28.0",
+    "jose": "^6.1.0",
+    "pdfjs-dist": "4.10.38"
+  },
+  "main": "api/index.js",
+  "devDependencies": {
+    "playwright": "^1.66.1"
   }
 }

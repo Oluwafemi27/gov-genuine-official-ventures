@@ -1,0 +1,6 @@
+.git*
+test
+infra
+local.settings.json
+*.md
+ocr-service

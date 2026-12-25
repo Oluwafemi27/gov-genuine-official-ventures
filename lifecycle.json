@@ -1,0 +1,4 @@
+{"rules":[
+{"enabled":true,"name":"gov-tiering","type":"Lifecycle","definition":{"actions":{"baseBlob":{"tierToCool":{"daysAfterModificationGreaterThan":90},"tierToArchive":{"daysAfterModificationGreaterThan":365}}},"filters":{"blobTypes":["blockBlob"],"prefixMatch":["gov-assets/"]}}},
+{"enabled":true,"name":"gov-pending-cleanup","type":"Lifecycle","definition":{"actions":{"baseBlob":{"delete":{"daysAfterModificationGreaterThan":1}}},"filters":{"blobTypes":["blockBlob"],"prefixMatch":["gov-private/pending/"]}}}
+]}

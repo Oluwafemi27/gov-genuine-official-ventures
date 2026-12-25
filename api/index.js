@@ -1,186 +1,219 @@
+// Azure wiring only. Business rules live in service.js.
 const { app } = require('@azure/functions');
 const { CosmosClient } = require('@azure/cosmos');
 const { BlobServiceClient, generateBlobSASQueryParameters, BlobSASPermissions, StorageSharedKeyCredential } = require('@azure/storage-blob');
 const { createRemoteJWKSet, jwtVerify } = require('jose');
 const Sentry = require('@sentry/node');
-const crypto = require('crypto');
+const { createService } = require('./service');
+const { isTransientAuthError, parseOrigins, corsHeaders, AUTH_UNAVAILABLE } = require('./http-util');
 
-Sentry.init({ dsn: process.env.SENTRY_DSN, environment: process.env.SENTRY_ENVIRONMENT || 'production', tracesSampleRate: 0.1 });
-const json = (body, status = 200, extra = {}) => ({ status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...extra }, body: JSON.stringify(body) });
-const configuredOrigin = String(process.env.APP_ORIGIN || '').trim();
-const cors = { 'access-control-allow-origin': configuredOrigin || 'null', 'access-control-allow-headers': 'content-type, authorization', 'access-control-allow-methods': 'GET, PUT, POST, OPTIONS', 'vary': 'Origin' };
-const withCors = (response) => ({ ...response, headers: { ...response.headers, ...cors } });
-const readBody = async (request) => { try { return await request.json(); } catch { return {}; } };
-const safeId = (value) => String(value || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 96);
-const schoolIdFrom = (state) => safeId(state?.u?.schoolId || state?.u?.biz || state?.schoolId);
-const now = () => new Date().toISOString();
+const env = process.env;
+Sentry.init({ dsn: env.SENTRY_DSN, environment: env.SENTRY_ENVIRONMENT || 'production', tracesSampleRate: 0.1 });
 
-let cosmos;
-function getContainer() {
-  if (!cosmos) {
-    if (!process.env.COSMOS_ENDPOINT || !process.env.COSMOS_KEY) throw new Error('Cosmos DB is not configured');
-    cosmos = new CosmosClient({ endpoint: process.env.COSMOS_ENDPOINT, key: process.env.COSMOS_KEY, retryOptions: { maxRetryAttemptsOnRateLimitedRequests: 9, maxWaitTimeInSeconds: 30 } })
-      .database(process.env.COSMOS_DATABASE || 'gov').container(process.env.COSMOS_CONTAINER || 'schools');
+let container;
+const c = () => container || (container = new CosmosClient({ endpoint: env.COSMOS_ENDPOINT, key: env.COSMOS_KEY }).database(env.COSMOS_DATABASE || 'gov').container(env.COSMOS_CONTAINER || 'schools'));
+const all = async (query, params = {}) => (await c().items.query({ query, parameters: Object.entries(params).map(([name, value]) => ({ name, value })) }).fetchAll()).resources;
+const db = {
+  async get(id) { try { return (await c().item(id, id).read()).resource || null; } catch (e) { if (e.code === 404) return null; throw e; } },
+  async create(d) { await c().items.create(d); },
+  async replace(d) { const { resource } = await c().item(d.id, d.id).replace(d, { accessCondition: { type: 'IfMatch', condition: d._etag } }); d._etag = resource._etag; },
+  async upsert(d) { await c().items.upsert(d); },
+  async remove(id) { try { await c().item(id, id).delete(); } catch (e) { if (e.code !== 404) throw e; } },
+  // Keys come from service.js, never from the request.
+  async find(where) { const keys = Object.keys(where); return all(`SELECT * FROM c WHERE ${keys.map((k) => `c.${k} = @${k}`).join(' AND ')}`, Object.fromEntries(keys.map((k) => [`@${k}`, where[k]]))); },
+  // Atomic shared counter for rate limits. Documents carry a ttl and a window start, so stale ones reset even if TTL is off.
+  async bump(key, windowMs) {
+    const id = `rl_${require('crypto').createHash('sha256').update(key).digest('hex').slice(0, 40)}`, item = c().item(id, id), t = Date.now(), fresh = { id, type: 'ratelimit', count: 1, start: t, ttl: Math.ceil(windowMs / 1000) + 60 };
+    for (let k = 0; k < 2; k++) {
+      try {
+        const { resource } = await item.patch([{ op: 'incr', path: '/count', value: 1 }]);
+        if (t - resource.start > windowMs) { await item.replace(fresh); return 1; }
+        return resource.count;
+      } catch (e) {
+        if (e.code !== 404) throw e;
+        try { await c().items.create(fresh); return 1; } catch (e2) { if (e2.code !== 409) throw e2; }
+      }
+    }
+    return 0;
+  },
+  async findByTeacher(uid) { return all('SELECT * FROM c WHERE c.type = "school" AND EXISTS(SELECT VALUE t FROM t IN c.state.team WHERE t.entraUserId = @u)', { '@u': uid }); },
+};
+
+function storage(name, isPrivate) {
+  const conn = env.BLOB_STORAGE_CONNECTION_STRING, account = /AccountName=([^;]+)/.exec(conn || '')?.[1], key = /AccountKey=([^;]+)/.exec(conn || '')?.[1];
+  if (!account || !key) throw new Error('Blob storage is not configured');
+  const containerName = isPrivate ? env.PRIVATE_CONTAINER || 'gov-private' : env.BLOB_CONTAINER || 'gov-assets';
+  const blob = BlobServiceClient.fromConnectionString(conn).getContainerClient(containerName).getBlockBlobClient(name);
+  const sas = (permissions, extra = {}) => `${blob.url}?${generateBlobSASQueryParameters({ containerName, blobName: name, permissions: BlobSASPermissions.parse(permissions), expiresOn: new Date(Date.now() + 600000), ...extra }, new StorageSharedKeyCredential(account, key))}`;
+  return { blob, sas };
+}
+const KINDS = { png: 'image/png', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', pdf: 'application/pdf' };
+function sniff(h) {
+  if (h.length >= 8 && h.subarray(0, 4).toString('hex') === '89504e47') return 'png';
+  if (h.length >= 3 && h.subarray(0, 3).toString('hex') === 'ffd8ff') return 'jpeg';
+  if (h.length >= 4 && h.subarray(0, 4).toString('latin1') === 'GIF8') return 'gif';
+  if (h.length >= 12 && h.subarray(0, 4).toString('latin1') === 'RIFF' && h.subarray(8, 12).toString('latin1') === 'WEBP') return 'webp';
+  if (h.length >= 4 && h.subarray(0, 4).toString('latin1') === '%PDF') return 'pdf';
+  return '';
+}
+const containerClient = (isPrivate) => BlobServiceClient.fromConnectionString(env.BLOB_STORAGE_CONNECTION_STRING).getContainerClient(isPrivate ? env.PRIVATE_CONTAINER || 'gov-private' : env.BLOB_CONTAINER || 'gov-assets');
+const blobs = {
+  // Every upload lands in private pending/ first; it only reaches its real home after finalize() inspects it.
+  async uploadUrl(name, contentType, isPrivate) {
+    const { sas } = storage(`pending/${name}`, true), { blob } = storage(name, isPrivate), base = String(env.CDN_BASE_URL || '').replace(/\/$/, '');
+    return { uploadUrl: sas('cw', { contentType }), name, publicUrl: isPrivate ? '' : base ? `${base}/${name}` : blob.url };
+  },
+  async finalize(name, { isPrivate, max, kinds }) {
+    const pending = storage(`pending/${name}`, true), src = pending.blob, dst = storage(name, isPrivate).blob;
+    const reject = async (m) => { await src.deleteIfExists(); throw Object.assign(new Error(m), { rejected: true }); };
+    let props; try { props = await src.getProperties(); } catch (e) { if (e.statusCode === 404) throw Object.assign(new Error('Upload not found. Please try again.'), { rejected: true }); throw e; }
+    if (props.contentLength > max) await reject('That file is too large');
+    const kind = sniff(await src.downloadToBuffer(0, Math.min(16, props.contentLength)));
+    if (!kind || !kinds.includes(kind)) await reject('That file is not a supported image or PDF');
+    await dst.syncCopyFromURL(pending.sas('r'));
+    await dst.setHTTPHeaders({ blobContentType: KINDS[kind] });
+    await src.deleteIfExists();
+  },
+  async removePrefix(prefix, isPrivate) {
+    if (!prefix || !prefix.endsWith('/') || prefix.length < 4) throw new Error('Refusing to delete an unsafe prefix');
+    const cc = containerClient(isPrivate);
+    for await (const b of cc.listBlobsFlat({ prefix })) await cc.deleteBlob(b.name);
+  },
+  async getPrefixBytes(prefix, isPrivate) {
+    const cc = containerClient(isPrivate); let total = 0;
+    for await (const b of cc.listBlobsFlat({ prefix })) total += Number(b.properties?.contentLength || 0);
+    return total;
+  },
+  async getSize(name, isPrivate) {
+    const props = await storage(name, isPrivate).blob.getProperties();
+    return Number(props.contentLength || 0);
+  },
+  async remove(name, isPrivate) {
+    if (!name || name.includes('..') || name.startsWith('/')) throw new Error('Unsafe file name');
+    await storage(name, isPrivate).blob.deleteIfExists();
+  },
+  async readUrl(name) { return storage(name, true).sas('r'); },
+};
+const sms = env.TERMII_API_KEY ? async (to, text) => {
+  const r = await fetch(`${env.TERMII_BASE_URL || 'https://api.ng.termii.com'}/api/sms/send`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ api_key: env.TERMII_API_KEY, from: env.TERMII_SENDER_ID, to, sms: text, type: 'plain', channel: 'dnd' }) });
+  if (!r.ok) throw new Error(`SMS failed: ${r.status}`);
+} : null;
+const ocr = env.OCR_ENDPOINT ? async ({ buffer, kind }) => {
+  const r = await fetch(`${env.OCR_ENDPOINT.replace(/\/$/, '')}/ocr`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-ocr-key': env.OCR_KEY || '' }, body: JSON.stringify({ file: buffer.toString('base64'), kind }), signal: AbortSignal.timeout(110000) });
+  const out = await r.json().catch(() => ({}));
+  if (!r.ok || typeof out.text !== 'string') { const e = new Error(out.detail || 'The scan could not be read. Please try again.'); e.status = 502; e.expose = true; throw e; }
+  return out.text;
+} : null;
+const didit = env.DIDIT_API_KEY && env.DIDIT_WORKFLOW_ID ? {
+  async createSession(body) {
+    const r = await fetch(env.DIDIT_BASE_URL || 'https://verification.didit.me/v3/session/', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': env.DIDIT_API_KEY }, body: JSON.stringify(body) });
+    const x = await r.json().catch(() => ({}));
+    if (!r.ok || !x.url || !x.session_id) { const e = new Error(x.detail || 'Didit session creation failed'); e.status = r.status >= 400 && r.status < 500 ? 400 : 502; e.expose = true; throw e; }
+    return x;
   }
-  return cosmos;
-}
-let entraJwks;
-function entraConfig() {
-  const issuer = String(process.env.ENTRA_ISSUER || '').trim();
-  const audience = String(process.env.ENTRA_AUDIENCE || process.env.ENTRA_CLIENT_ID || '').trim();
-  const jwksUri = String(process.env.ENTRA_JWKS_URI || '').trim();
-  if (!issuer || !audience || !jwksUri) throw Object.assign(new Error('Entra authentication is not configured'), { statusCode: 503 });
-  return { issuer, audience, jwksUri };
-}
-async function auth(request, required = true) {
+} : null;
+const siteBox = () => BlobServiceClient.fromConnectionString(env.BLOB_STORAGE_CONNECTION_STRING).getContainerClient('$web');
+const site = env.BLOB_STORAGE_CONNECTION_STRING ? {
+  async read(n) { try { return (await siteBox().getBlockBlobClient(n).downloadToBuffer()).toString('utf8'); } catch (e) { if (e.statusCode === 404) return ''; throw e; } },
+  async write(n, content, type) { await siteBox().getBlockBlobClient(n).upload(content, Buffer.byteLength(content), { blobHTTPHeaders: { blobContentType: `${type}; charset=utf-8`, blobCacheControl: 'public, max-age=300' } }); },
+  async exists(n) { return siteBox().getBlockBlobClient(n).exists(); },
+  async remove(n) { await siteBox().getBlockBlobClient(n).deleteIfExists(); }
+} : null;
+const origins = parseOrigins(env.APP_ORIGIN);
+const seoOrigin = env.SITE_ORIGIN || origins[0];
+const seo = site && seoOrigin ? require('./seo').createSeo({ db, site, origin: seoOrigin }) : null;
+const service = createService({ db, env, sms, blobs, didit, seo, ocr });
+let jwks, firebaseJwks;
+const firebaseProject = () => env.FIREBASE_PROJECT_ID || env.FIREBASE_PROJECT;
+// A cold instance has to download Google's signing keys before it can verify anyone. Give that fetch room and keep the keys cached.
+const firebaseKeys = () => firebaseJwks || (firebaseJwks = createRemoteJWKSet(new URL('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com'), { timeoutDuration: 10000, cooldownDuration: 5000, cacheMaxAge: 6 * 3600 * 1000 }));
+const unavailable = (cause) => Object.assign(new Error('Token verification is temporarily unavailable'), { authUnavailable: true, cause });
+// Returns the user, null when the token is genuinely not valid, or throws { authUnavailable } when it could not be checked.
+async function userFrom(request, log = () => {}) {
   const header = request.headers.get('authorization') || '';
-  if (!header.startsWith('Bearer ')) { if (required) throw Object.assign(new Error('Authentication required'), { statusCode: 401 }); return null; }
-  const { issuer, audience, jwksUri } = entraConfig();
-  if (!entraJwks || entraJwks._uri !== jwksUri) { entraJwks = createRemoteJWKSet(new URL(jwksUri)); entraJwks._uri = jwksUri; }
-  try {
-    const { payload } = await jwtVerify(header.slice(7), entraJwks, { issuer, audience });
-    const id = String(payload.oid || payload.sub || '').trim();
-    if (!id) throw new Error('Token has no stable user identifier');
-    return { ...payload, sub: id };
-  } catch (error) {
-    throw Object.assign(new Error('Invalid authentication token'), { statusCode: 401, cause: error });
+  if (!header.startsWith('Bearer ')) return null;
+  const token = header.slice(7);
+  // GOV's shipped browser client uses Firebase Auth. Verify its ID token against
+  // Google's public keys and bind ownership to the stable Firebase uid.
+  const projectId = firebaseProject();
+  let transient = null;
+  if (projectId) {
+    try {
+      const { payload } = await jwtVerify(token, firebaseKeys(), { issuer: `https://securetoken.google.com/${projectId}`, audience: projectId });
+      const sub = String(payload.user_id || payload.sub || '');
+      if (sub) return { sub, provider: 'firebase' };
+    } catch (e) {
+      if (isTransientAuthError(e)) transient = e;
+      else log(`Firebase token rejected: ${e.code || e.name}${e.claim ? ` (${e.claim})` : ''}`);
+    }
   }
+  if (env.ENTRA_ISSUER && env.ENTRA_AUDIENCE && env.ENTRA_JWKS_URI) {
+    jwks = jwks || createRemoteJWKSet(new URL(env.ENTRA_JWKS_URI), { timeoutDuration: 10000 });
+    try { const { payload } = await jwtVerify(token, jwks, { issuer: env.ENTRA_ISSUER, audience: env.ENTRA_AUDIENCE }); const sub = String(payload.oid || payload.sub || ''); if (sub) return { sub, provider: 'entra' }; }
+    catch (e) { if (isTransientAuthError(e)) transient = transient || e; }
+  }
+  if (transient) throw unavailable(transient);
+  return null;
 }
-function ownerAllowed(userId) { return String(process.env.ENTRA_OWNER_USER_IDS || '').split(',').map(x => x.trim()).filter(Boolean).includes(String(userId)); }
-function memberIds(record) {
-  const state = record?.state || {}, team = Array.isArray(state.team) ? state.team : [];
-  return new Set([record?.ownerId, state?.u?.entraUserId, ...(state?.u?.teamMemberIds || []), ...team.flatMap(m => [m.entraUserId, m.userId]).filter(Boolean)]);
+// Fetch the signing keys and touch the database so the first real sign-in does not pay for both.
+async function warm() {
+  const jobs = [db.get('__warm__')];
+  if (firebaseProject()) jobs.push(firebaseKeys()({ alg: 'RS256', kid: 'warm-up' }).catch(() => {}));
+  await Promise.race([Promise.allSettled(jobs), new Promise((r) => setTimeout(r, 9000))]);
 }
-function canAccess(record, userId) { return Boolean(record && memberIds(record).has(String(userId))); }
-async function loadRecord(id) { try { return (await getContainer().item(id, id).read()).resource; } catch (e) { if (e.code === 404 || e.statusCode === 404) return null; throw e; } }
-async function loadSchool(id, userId) { const record = await loadRecord(id); if (record && !canAccess(record, userId)) throw Object.assign(new Error('Forbidden'), { statusCode: 403 }); return record; }
-async function upsertDoc(doc) { return getContainer().items.upsert(doc).then(x => x.resource); }
-async function saveSchool(id, state, userId) {
-  const existing = await loadRecord(id);
-  if (existing && !canAccess(existing, userId)) throw Object.assign(new Error('Forbidden'), { statusCode: 403 });
-  const normalized = { ...state, u: { ...(state.u || {}), schoolId: state?.u?.schoolId || id, entraUserId: state?.u?.entraUserId || userId } };
-  const maxStateBytes = Number(process.env.MAX_STATE_BYTES || 1800000);
-  const stateBytes = Buffer.byteLength(JSON.stringify(normalized), 'utf8');
-  if (stateBytes > maxStateBytes) throw Object.assign(new Error('This school record is too large to save. Archive or remove older reports and try again.'), { statusCode: 413 });
-  return upsertDoc({ id, type: 'school', ownerId: existing?.ownerId || userId, updatedAt: now(), version: (existing?.version || 0) + 1, state: normalized });
+if (env.COSMOS_ENDPOINT) warm().catch(() => {});
+app.http('health', { route: 'health', methods: ['GET', 'OPTIONS'], authLevel: 'anonymous', handler: async (request) => {
+  const cors = corsHeaders(origins, request.headers.get('origin'));
+  if (request.method === 'OPTIONS') return { status: 204, headers: cors };
+  await warm();
+  return { status: 200, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...cors }, body: JSON.stringify({ ok: true }) };
+} });
+// Consumption-plan instances go cold after a few idle minutes; a light ping keeps the first sign-in of the day quick.
+app.timer('keepWarm', { schedule: '0 */5 * * * *', handler: async () => { await warm(); } });
+const paths = [...new Set(service.routes.map((r) => r.route))];
+for (const route of paths) {
+  const methods = service.routes.filter((r) => r.route === route).map((r) => r.method);
+  app.http(route.replace(/[^a-z]+/gi, '_'), { route, methods: [...methods, 'OPTIONS'], authLevel: 'anonymous', handler: async (request, context) => {
+    const cors = corsHeaders(origins, request.headers.get('origin'));
+    if (request.method === 'OPTIONS') return { status: 204, headers: cors };
+    let body = {}; if (request.method !== 'GET') { try { body = await request.json(); } catch { /* empty */ } }
+    const ip = String(request.headers.get('x-azure-clientip') || request.headers.get('x-forwarded-for') || '').split(',')[0];
+    let user = null, authDown = false;
+    try { user = await userFrom(request, (m) => context.warn(m)); }
+    catch (e) { if (!e.authUnavailable) throw e; authDown = true; context.warn(`Sign-in check unavailable: ${e.cause?.code || e.cause?.message || 'unknown'}`); Sentry.captureException(e.cause || e); }
+    const out = await service.handle(request.method, route, { user, body, query: Object.fromEntries(request.query), ip });
+    // The token could not be checked, so a "please sign in" answer would be wrong. Tell the client to retry.
+    if (authDown && out.status === 401) return { status: 503, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', 'retry-after': '2', ...cors }, body: JSON.stringify(AUTH_UNAVAILABLE) };
+    if (out.error) { Sentry.captureException(out.error); context.error(out.error); }
+    return { status: out.status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...cors }, body: JSON.stringify(out.body) };
+  } });
 }
-function paymentPin() { return String(crypto.randomInt(1000000000, 9999999999)); }
-function paymentToken() { return crypto.randomBytes(24).toString('hex'); }
-
-app.http('state', { methods: ['GET', 'PUT', 'OPTIONS'], authLevel: 'anonymous', route: 'state', handler: async (request, context) => {
-  if (request.method === 'OPTIONS') return withCors(json({}, 204));
+const diditCanonical = (v) => {
+  if (Array.isArray(v)) return v.map(diditCanonical);
+  if (v && typeof v === 'object') return Object.fromEntries(Object.keys(v).sort().map((k) => [k, diditCanonical(v[k])]));
+  if (typeof v === 'number' && Number.isInteger(v)) return v;
+  return v;
+};
+const diditSignature = (body, secret) => require('crypto').createHmac('sha256', secret).update(JSON.stringify(diditCanonical(body))).digest('hex');
+const safeDiditSignatureEqual = (provided, expected) => {
+  const a = Buffer.from(String(provided || ''), 'utf8'), b = Buffer.from(expected, 'utf8');
+  return a.length === b.length && require('crypto').timingSafeEqual(a, b);
+};
+app.http('diditWebhook', { route: 'webhooks/didit', methods: ['POST'], authLevel: 'anonymous', handler: async (request, context) => {
   try {
-    const user = await auth(request);
-    if (request.method === 'PUT') {
-      const state = await readBody(request), id = schoolIdFrom(state);
-      if (!id) return withCors(json({ error: 'A school identifier is required' }, 400));
-      const record = await saveSchool(id, state, user.sub);
-      return withCors(json({ state: record.state, version: record.version }));
-    }
-    const id = safeId(request.query.get('schoolId')); if (!id) return withCors(json({ error: 'A school identifier is required' }, 400));
-    const record = await loadSchool(id, user.sub); return withCors(json({ state: record?.state || null, version: record?.version || 0 }));
-  } catch (error) { Sentry.captureException(error); context.error(error); return withCors(json({ error: error.message }, error.statusCode || 500)); }
-} });
-
-app.http('publicSchool', { methods: ['GET', 'OPTIONS'], authLevel: 'anonymous', route: 'public/school', handler: async (request, context) => {
-  if (request.method === 'OPTIONS') return withCors(json({}, 204));
-  try {
-    const id = safeId(request.query.get('schoolId')); if (!id) return withCors(json({ error: 'A school identifier is required' }, 400));
-    const record = await loadRecord(id); if (!record) return withCors(json({ state: null }, 200));
-    const state = record.state || {}, safeState = { ...state, u: { ...(state.u || {}) } };
-    for (const key of ['nin', 'bvn', 'phone', 'pmail', 'sig', 'stampImg', 'teamMemberIds', 'entraUserId']) delete safeState.u[key];
-    safeState.classes = (state.classes || []).filter(c => c.pub).map(c => { const copy = { ...c }; for (const key of ['parent', 'sc', 'cm', 'aff', 'skill', 'height', 'weight', 'att', 'bill', 'readiness', 'promoted']) delete copy[key]; return copy; });
-    safeState.team = (state.team || []).filter(m => m.joined).map(m => ({ n: m.n, sub: m.sub, bio: m.bio, pic: m.pic, joined: m.joined }));
-    return withCors(json({ state: safeState, version: record.version }));
-  } catch (error) { Sentry.captureException(error); context.error(error); return withCors(json({ error: error.message }, 500)); }
-} });
-
-app.http('publicResult', { methods: ['GET', 'OPTIONS'], authLevel: 'anonymous', route: 'public/result', handler: async (request, context) => {
-  if (request.method === 'OPTIONS') return withCors(json({}, 204));
-  try {
-    const schoolId = safeId(request.query.get('schoolId')), name = String(request.query.get('student') || '').trim(), pin = String(request.query.get('pin') || '').replace(/\D/g, '');
-    if (!schoolId || !name || pin.length !== 10) return withCors(json({ error: 'Student name and a 10-digit PIN are required' }, 400));
-    const school = await loadRecord(schoolId); if (!school) return withCors(json({ error: 'School not found' }, 404));
-    const state = school.state || {};
-    const match = (state.classes || []).flatMap(c => (c.pub ? c.stu.map((student, index) => ({ c, student, index })) : [])).find(x => x.student.trim().toLowerCase() === name.toLowerCase());
-    if (!match) return withCors(json({ error: 'No published result matches that name' }, 404));
-    const { resources } = await getContainer().items.query({ query: 'SELECT TOP 1 * FROM c WHERE c.type = "payment" AND c.schoolId = @schoolId AND c.studentId = @studentId AND c.status = "paid" AND c.pin = @pin', parameters: [{ name: '@schoolId', value: schoolId }, { name: '@studentId', value: `${match.c.n}:${match.student}` }, { name: '@pin', value: pin }] }).fetchAll();
-    if (!resources[0]) return withCors(json({ error: 'No paid access matches that student and PIN' }, 403));
-    const safeClass = { ...match.c };
-    for (const key of ['parent', 'adm', 'age', 'sex', 'att', 'aff', 'skill', 'height', 'weight', 'bill', 'readiness', 'promoted', 'cm', 'sc']) delete safeClass[key];
-    safeClass.stu = [match.student];
-    safeClass.sc = match.c.sc ? [match.c.sc[match.index] || {}] : [];
-    return withCors(json({ state: { u: { ...(state.u || {}), nin: undefined, bvn: undefined, phone: undefined, pmail: undefined, sig: undefined, stampImg: undefined }, classes: [safeClass] }, studentIndex: 0 }));
-  } catch (error) { Sentry.captureException(error); context.error(error); return withCors(json({ error: error.message }, 500)); }
-} });
-
-app.http('admin', { methods: ['GET', 'OPTIONS'], authLevel: 'anonymous', route: 'admin/overview', handler: async (request, context) => {
-  if (request.method === 'OPTIONS') return withCors(json({}, 204));
-  try {
-    const user = await auth(request); if (!ownerAllowed(user.sub)) return withCors(json({ error: 'Owner access required' }, 403));
-    const { resources } = await getContainer().items.query('SELECT c.id, c.ownerId, c.updatedAt, c.version, c.state.u.biz AS school, ARRAY_LENGTH(c.state.classes) AS classes FROM c WHERE c.type = "school"').fetchAll();
-    return withCors(json({ schools: resources }));
-  } catch (error) { Sentry.captureException(error); context.error(error); return withCors(json({ error: error.message }, error.statusCode || 500)); }
-} });
-
-app.http('payment', { methods: ['POST', 'OPTIONS'], authLevel: 'anonymous', route: 'payments/initialize', handler: async (request, context) => {
-  if (request.method === 'OPTIONS') return withCors(json({}, 204));
-  try {
-    const user = await auth(request, false), body = await readBody(request), amount = Number(body.amount), schoolId = safeId(body.schoolId), studentId = String(body.studentId || '').trim();
-    if (!Number.isFinite(amount) || amount <= 0 || !schoolId || !studentId) return withCors(json({ error: 'Invalid payment details' }, 400));
-    if (!process.env.PAYSTACK_SECRET_KEY) throw new Error('Paystack is not configured');
-    const reference = `gov_${Date.now()}_${crypto.randomBytes(6).toString('hex')}`;
-    const record = { id: `payment_${safeId(reference)}`, type: 'payment', reference, status: 'pending', amount: Math.round(amount * 100), schoolId, studentId, userId: user?.sub || null, email: body.email || 'parent@govhub.ng', createdAt: now(), updatedAt: now() };
-    await upsertDoc(record);
-    const response = await fetch('https://api.paystack.co/transaction/initialize', { method: 'POST', headers: { authorization: `Bearer ${process.env.PAYSTACK_SECRET_KEY}`, 'content-type': 'application/json' }, body: JSON.stringify({ email: record.email, amount: record.amount, currency: process.env.PAYSTACK_CURRENCY || 'NGN', reference, callback_url: `${configuredOrigin}/#pins`, metadata: { schoolId, studentId, userId: record.userId } }) });
-    const result = await response.json(); if (!response.ok || !result.status) return withCors(json({ error: result.message || 'Payment initialization failed' }, 502));
-    await upsertDoc({ ...record, authorizationUrl: result.data.authorization_url, accessCode: result.data.access_code, updatedAt: now() });
-    return withCors(json({ authorizationUrl: result.data.authorization_url, reference }));
-  } catch (error) { Sentry.captureException(error); context.error(error); return withCors(json({ error: error.message }, error.statusCode || 500)); }
-} });
-
-app.http('paymentVerify', { methods: ['GET', 'OPTIONS'], authLevel: 'anonymous', route: 'payments/verify', handler: async (request, context) => {
-  if (request.method === 'OPTIONS') return withCors(json({}, 204));
-  try {
-    const reference = String(request.query.get('reference') || '').trim(); if (!reference) return withCors(json({ error: 'Reference is required' }, 400));
-    const record = await loadRecord(`payment_${safeId(reference)}`); if (!record || record.type !== 'payment') return withCors(json({ status: 'unknown' }, 404));
-    return withCors(json({ status: record.status, reference: record.reference, pin: record.status === 'paid' ? record.pin : undefined, accessToken: record.status === 'paid' ? record.accessToken : undefined }));
-  } catch (error) { Sentry.captureException(error); context.error(error); return withCors(json({ error: error.message }, 500)); }
-} });
-
-app.http('paystackWebhook', { methods: ['POST'], authLevel: 'anonymous', route: 'paystack/webhook', handler: async (request, context) => {
-  try {
-    if (!process.env.PAYSTACK_SECRET_KEY) return { status: 503, body: 'webhook not configured' };
-    const raw = await request.text(), signature = request.headers.get('x-paystack-signature') || '', expected = crypto.createHmac('sha512', process.env.PAYSTACK_SECRET_KEY || '').update(raw).digest('hex');
-    if (!signature || signature.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expected))) return { status: 401, body: 'invalid signature' };
-    const event = JSON.parse(raw); context.log(`Paystack event ${event.event}`);
-    if (event.event === 'charge.success' && event.data?.reference) {
-      const existing = await loadRecord(`payment_${safeId(event.data.reference)}`);
-      if (existing && existing.status !== 'paid') await upsertDoc({ ...existing, status: 'paid', paidAt: now(), updatedAt: now(), pin: paymentPin(), accessToken: paymentToken(), gateway: event.data.gateway, channel: event.data.channel });
-    }
-    return { status: 200, body: 'ok' };
-  } catch (error) { Sentry.captureException(error); context.error(error); return { status: 400, body: 'invalid webhook' }; }
-} });
-
-app.http('assetUpload', { methods: ['POST', 'OPTIONS'], authLevel: 'anonymous', route: 'assets/upload-url', handler: async (request, context) => {
-  if (request.method === 'OPTIONS') return withCors(json({}, 204));
-  try {
-    const user = await auth(request), body = await readBody(request), { filename, contentType } = body;
-    const maxBytes = Number(process.env.MAX_UPLOAD_BYTES || 10 * 1024 * 1024);
-    const declaredBytes = Number(body.size || 0);
-    if (!filename || !contentType || !/^image\/(png|jpeg|webp|gif)$/.test(contentType)) return withCors(json({ error: 'Only PNG, JPG, WEBP, and GIF uploads are supported' }, 400));
-    if (declaredBytes && (!Number.isSafeInteger(declaredBytes) || declaredBytes > maxBytes)) return withCors(json({ error: `Files must be ${Math.floor(maxBytes / 1048576)} MB or smaller` }, 413));
-    const connection = process.env.BLOB_STORAGE_CONNECTION_STRING; if (!connection) throw new Error('Blob storage is not configured');
-    const service = BlobServiceClient.fromConnectionString(connection), containerName = process.env.BLOB_CONTAINER || 'gov-assets', container = service.getContainerClient(containerName); await container.createIfNotExists();
-    const account = /AccountName=([^;]+)/.exec(connection)?.[1], key = /AccountKey=([^;]+)/.exec(connection)?.[1]; if (!account || !key) throw new Error('Blob connection string is invalid');
-    const requestedSchoolId = safeId(body.schoolId);
-    if (requestedSchoolId) {
-      const school = await loadRecord(requestedSchoolId);
-      if (!school || !canAccess(school, user.sub)) return withCors(json({ error: 'You cannot upload to this school' }, 403));
-    }
-    const schoolId = requestedSchoolId || safeId(user.sub), date = new Date(), year = date.getUTCFullYear(), month = String(date.getUTCMonth() + 1).padStart(2, '0');
-    const safeName = `${schoolId}/${year}/${month}/${crypto.randomUUID()}-${safeId(filename)}`, blob = container.getBlockBlobClient(safeName), expiresOn = new Date(Date.now() + 10 * 60 * 1000), credential = new StorageSharedKeyCredential(account, key);
-    const sas = generateBlobSASQueryParameters({ containerName, blobName: safeName, permissions: BlobSASPermissions.parse('cw'), expiresOn, contentType }, credential).toString();
-    const base = String(process.env.CDN_BASE_URL || '').replace(/\/$/, ''); return withCors(json({ uploadUrl: `${blob.url}?${sas}`, publicUrl: base ? `${base}/${safeName}` : blob.url, maxBytes }));
-  } catch (error) { Sentry.captureException(error); context.error(error); return withCors(json({ error: error.message }, error.statusCode || 500)); }
+    if (!env.DIDIT_WEBHOOK_SECRET) return { status: 503 };
+    const raw = await request.text(), body = JSON.parse(raw), timestamp = Number(request.headers.get('x-timestamp'));
+    if (!Number.isFinite(timestamp) || Math.abs(Math.floor(Date.now() / 1000) - timestamp) > 300) return { status: 401 };
+    const expected = diditSignature(body, env.DIDIT_WEBHOOK_SECRET);
+    const valid = [request.headers.get('x-signature-v2'), request.headers.get('x-signature-v2-previous')].filter(Boolean).some((sig) => safeDiditSignatureEqual(sig, expected));
+    if (!valid) return { status: 401 };
+    return { status: 200, headers: { 'content-type': 'application/json' }, body: JSON.stringify(await service.handleDiditWebhook(body)) };
+  } catch (e) {
+    context.error(e);
+    return { status: e.status || 400 };
+  }
+  }
+});
+app.http('paystackSchoolWebhook', { route: 'paystack/webhook/{schoolId}', methods: ['POST'], authLevel: 'anonymous', handler: async (request, context) => {
+  try { return { status: await service.schoolWebhook(request.params.schoolId, await request.text(), request.headers.get('x-paystack-signature') || '') }; } catch (e) { context.error(e); return { status: 400 }; }
 } });

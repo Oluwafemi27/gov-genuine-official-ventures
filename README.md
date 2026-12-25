@@ -8,6 +8,10 @@ The existing single-file UI and visual language are preserved. Production data i
 
 The owner administration view is available inside the owner dashboard and is restricted server-side to the configured `ENTRA_OWNER_USER_IDS` list. Anonymous school pages use `?school=<school-id>` and expose only published content; result transcripts are returned only after the API verifies a Paystack-fulfilled PIN.
 
+## Student portal
+
+`#student` (also reachable from every school website and the result checker) lets a student or parent see a profile and every published report. Sign-in takes the student's full name and the parent/guardian phone on the school register, plus a one-time SMS code when SMS is configured. The API issues an encrypted 30-minute token that the browser keeps in `sessionStorage`; the profile is rebuilt from the school record on each request and never includes unpublished results or the full guardian phone. Routes: `public/student/otp`, `public/student/login`, `public/student/profile`, `public/student/report`.
+
 ## Local development
 
 ```bash

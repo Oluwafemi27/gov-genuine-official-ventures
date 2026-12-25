@@ -1,63 +1,53 @@
-# GOV deployment
+# GOV deployment runbook (Azure)
 
-GOV is deployed as a static frontend plus an Azure Functions API. The API persists one tenant document per school in Azure Cosmos DB, stores uploaded media in Azure Blob Storage using school/year/month object prefixes, and serves public assets through Azure Front Door/CDN.
+Architecture: Azure Front Door (+WAF) -> static website on Blob Storage (frontend) and Azure Functions (`/api/*`), with Cosmos DB, Blob (`gov-assets` public, `gov-private` private), Application Insights. Auth is Firebase ID tokens verified in the API. Termii (SMS), Didit (KYC) and Sentry are optional integrations. Paystack is connected by each school itself (Fees page), so there is no platform-wide Paystack key.
 
-## Required Azure resources
+## 1. Prerequisites
+- Azure subscription, `az` CLI (with Bicep), a GitHub repo containing this project.
+- Firebase project (Authentication: Google + Email/Password enabled). Note `apiKey`, `projectId`, `authDomain`, `appId`.
+- Generate the data secret once and store it safely: `openssl rand -hex 32`. **Never change it** after real data exists.
 
-1. Storage account with Blob container `gov-assets` and static website enabled for the frontend (`$web`). The static website endpoint is exposed only as a Front Door origin; uploaded school assets remain in the private `gov-assets` container.
-2. Cosmos DB for NoSQL account with database `gov` and container `schools`, partition key `/id`.
-3. Azure Function App running Node.js 20 on Linux.
-4. Azure Front Door Standard/Premium profile with the Function App as the API origin, the Storage Blob endpoint as the asset origin, and the Storage static website endpoint as the frontend origin. Route `/api/*` to Functions, `/assets/*` to Blob Storage, and all other paths to `$web`; enable HTTPS and cache only frontend/immutable asset paths.
-5. Application Insights connection string for Function App telemetry.
-
-Blob keys use `{schoolId}/{UTC-year}/{UTC-month}/{randomId}-{safeFilename}`. The API accepts only image MIME types, issues short-lived write SAS tokens, and rejects files over `MAX_UPLOAD_BYTES`. Azure Blob lifecycle management moves inactive blobs to Cool after 90 days and Archive after 365 days; archived assets may require rehydration before access. School report archives are bounded to the most recent 24 snapshots in the current document model, and the API rejects oversized Cosmos documents before writing.
-
-The cost-minimal baseline is Azure Functions Linux Consumption (`Y1`) plus Cosmos DB serverless. This keeps the API at zero allocated compute when idle and scales automatically with traffic. It is a Functions deployment, not a Container App. Front Door, Storage, Application Insights, and Cosmos usage can still incur consumption charges when used.
-
-## Required secrets
-
-Copy `local.settings.sample.json` to a local-only settings file or configure the same names as Function App application settings. Never commit real keys. `COSMOS_KEY`, `PAYSTACK_SECRET_KEY`, `BLOB_STORAGE_CONNECTION_STRING`, and `SENTRY_DSN` are server-only. Entra client configuration is public browser metadata; its signing keys remain Microsoft-managed.
-
-## Microsoft Entra External ID
-
-Create an External ID customer tenant and a single-page application registration. Enable the email/password sign-in method and any required supported social identity providers. Add the Front Door origin plus `http://localhost:7071/` as SPA redirect URIs, and configure the same values in `gov-config.js`. Do not implement password handling in the Function App. The browser uses MSAL; the API validates access tokens against the tenant issuer and JWKS endpoint.
-
-Set `ENTRA_OWNER_USER_IDS` to comma-separated Entra `oid` values allowed to use platform administration endpoints. School ownership and membership are checked server-side using the Entra stable identifier (`oid`/`sub`) stored as `entraUserId`. Phone/SMS is not used as a first-factor flow because Entra External ID does not provide free SMS-first authentication.
-
-## Paystack
-
-Set the Paystack webhook URL to `https://<cdn-host>/api/paystack/webhook`. The webhook handler validates the `x-paystack-signature` HMAC before recording a paid result-access transaction. Browser checkout is initialized by the API; no secret key is sent to the client.
-
-## Local run
-
+## 2. Provision infrastructure
 ```bash
-npm install
-cp local.settings.sample.json local.settings.json
-npm test
-func start
+export RG=gov-rg LOCATION=westeurope FUNC=gov-api-6912 COSMOS=govcosmos6912 STORAGE=govstore6912
+export DATA_SECRET=<from step 1> FIREBASE_PROJECT_ID=gov-ng-6912 APP_ORIGIN=https://<site-host>
+export TERMII_API_KEY=... SENTRY_DSN=...    # whichever you use
+export GITHUB_REPO=<owner>/<repo>
+./infra/deploy.sh
 ```
+The script runs a what-if, applies `infra/main.bicep`, creates a GitHub OIDC identity and prints the GitHub secrets/variables to set. **Redeploying replaces all Function App settings with what Bicep sets**, so pass every secret each time.
 
-Set the public Entra values (`entraClientId`, `entraAuthority`, and redirect URIs) in `gov-config.js`; keep Paystack secret, Cosmos key, Blob connection string, and Sentry DSN in Function App settings only. The public school URL format is `https://<frontend-host>/?school=<school-id>#site`; the anonymous API exposes only published school content, while result transcripts require a server-verified paid PIN. Deploy `infra/main.bicep` with `appOrigin`, `entraIssuer`, `entraAudience`, `entraJwksUri`, `entraOwnerUserIds`, `paystackSecretKey`, and `sentryDsn` parameters. After provisioning, upload the repository frontend files to the storage account's `$web` container and keep `apiBase` set to `/api`; the Front Door default domain becomes the frontend host. Start from an empty database: the previous browser mock data is intentionally not migrated.
+`APP_ORIGIN` must be the exact origin the browser uses (Front Door host `https://<endpoint>.azurefd.net` until a custom domain is attached). Comma-separate several origins.
 
-## Environment variables
+## 3. Deploy the code
+Push to `main`. The workflow runs tests, deploys the Function App, builds the site (`gov-config.js` is generated from repo variables), uploads it to `$web`, purges the Front Door cache and smoke-tests `/api/health` and `/api/public/schools`.
 
-For Azure Functions, configure these as Function App application settings. If using Vercel or GitHub Actions for a separate deployment workflow, use the same names and keep the server-only values encrypted.
+## 4. Post-deploy checklist
+1. Firebase console > Authentication > Authorized domains: add the Front Door host and your custom domain.
+2. Paystack is per school: each school owner pastes their own secret key on the Fees page, then adds the webhook address shown there (`<api>/paystack/webhook/<school-id>`) in their Paystack dashboard. Remove any old `PAYSTACK_*` app settings.
+3. Didit (if used): webhook `https://<site-host>/api/webhooks/didit`, set `DIDIT_*` values, then repository variable `DIDIT_ENABLED=true`.
+4. Add the first owner/admin: put their Firebase uid in `ENTRA_OWNER_USER_IDS` (comma-separated) if you use the owner admin view.
+5. Custom domain: add it to the Front Door endpoint (CNAME + managed certificate), then update `APP_ORIGIN` and `SITE_ORIGIN` and redeploy.
+6. Optional lock-down: once the site and `API_BASE` go through Front Door (leave `API_BASE` unset so the site calls `/api`), redeploy with `restrictApiToFrontDoor=true` so the Function App cannot be hit directly, bypassing the WAF.
+7. Smoke test for real: sign up, create a school, upload a logo, publish, open `/?school=<id>#site`, connect a Paystack test key on the Fees page and make a test payment from the student portal.
 
-| Variable | Exposure | Purpose |
-| --- | --- | --- |
-| `ENTRA_ISSUER` | Server-only | Exact issuer URL accepted for Entra access tokens. |
-| `ENTRA_AUDIENCE` | Server-only | API audience, normally the Entra application client ID. |
-| `ENTRA_JWKS_URI` | Server-only | Entra tenant JSON Web Key Set endpoint. |
-| `ENTRA_OWNER_USER_IDS` | Server-only | Comma-separated Entra `oid` values allowed to use platform administration endpoints. |
-| `PAYSTACK_SECRET_KEY` | Server-only | Initializes transactions and validates webhook signatures. |
-| `PAYSTACK_PUBLIC_KEY` | Public/browser, optional | Paystack public key if a direct browser Paystack integration is added; the current frontend initializes checkout through the API. |
-| `PAYSTACK_CURRENCY` | Non-secret | Defaults to `NGN`. |
-| `SENTRY_DSN` | Server-only | Dedicated GOV Sentry Node.js project DSN. |
-| `SENTRY_ENVIRONMENT` | Non-secret | Use `production` in Azure. |
-| `COSMOS_ENDPOINT` / `COSMOS_KEY` | Server-only | Cosmos DB connection. |
-| `BLOB_STORAGE_CONNECTION_STRING` | Server-only | Blob upload SAS generation. |
-| `MAX_UPLOAD_BYTES` | Server-only | Maximum upload size in bytes; default is 10 MiB. |
-| `MAX_STATE_BYTES` | Server-only | Maximum serialized school document size; default is 1.8 MB to stay below Cosmos document limits. |
-| `APP_ORIGIN` | Non-secret | Front Door frontend origin used for CORS and Paystack callback URL. |
+## 4b. Optional: scan reading (OCR)
+Scanned question papers and photos need the OpenOCR container in `ocr-service/` (see `ocr-service/README.md`). After deploying it, set `OCR_ENDPOINT` and `OCR_KEY` on the Function App. Without it, only PDFs with selectable text can be imported.
 
-Paystack must call `https://<front-door-host>/api/paystack/webhook`. The webhook validates `x-paystack-signature` with `PAYSTACK_SECRET_KEY`; never place that secret in `gov-config.js`, browser code, or a public Vercel variable.
+## 4c. Roles and pages added in this version
+- **Bursar:** the owner creates an invite link on the Fees page; the bursar opens it, signs in and lands on `#bursar` (record payments, invoices, payment history, receipts, CSV). The server limits bursars to fees.
+- **Student portal:** one portal per school (`?school=<id>#student`) with profile, courses, results, fee statement, online payment and sibling switching.
+- **Result templates:** Result design page, `Auto` uses the teal Junior sheet for Nursery to Primary 6 and the navy and gold Senior report for JSS and SS.
+
+## 5. Known limits
+- The Bicep file has not been compiled here; the what-if in `deploy.sh` is your validation.
+- Cosmos and storage keys live in Function App settings. Moving them to Key Vault references (or managed identity) is the next hardening step.
+- The WAF is Standard tier (custom rate rule only); managed rule sets need Premium.
+- `PRIVACY_PROCESS.md` and the DPIA are drafts and need legal review before launch.
+
+## Reference: sign-in troubleshooting
+1. `FIREBASE_PROJECT_ID` (Function App) must equal `firebase.projectId` in `gov-config.js`.
+2. `APP_ORIGIN` must exactly match the site origin (no path, trailing slash ignored).
+3. Firebase Authorized domains must list every serving domain.
+4. Google sign-in does not work in WhatsApp/Facebook/Instagram in-app browsers; email and password do.
+5. `/api/health` returns 503 `auth_unavailable` when Google's key server is unreachable; the site retries.
