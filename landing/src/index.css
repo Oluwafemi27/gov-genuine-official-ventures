@@ -1,0 +1,74 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: light;
+    /* Deep Jungle focus ring on light surfaces, Golden Olive on dark ones. */
+    --focus-ring: #092b25;
+  }
+
+  /* Marks a section that sits on a Deep Jungle background. */
+  .on-dark {
+    --focus-ring: #a5a34a;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    /* Keep anchored sections clear of the fixed navigation bar. */
+    scroll-padding-top: 88px;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-white font-sans text-ink-800 antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    background-color: #092b25;
+    color: #a5a34a;
+  }
+
+  /* Keyboard focus stays visible against every surface on the page. */
+  :focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 3px;
+    border-radius: 4px;
+  }
+
+  /*
+   * The deployment host appends a floating attribution badge to <body> at
+   * runtime. It ships a stable id for exactly this purpose, so the site
+   * owner can remove it.
+   */
+  #minimax-floating-ball {
+    display: none !important;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer components {
+  /* The gradient headline treatment, kept in one place. */
+  .text-gradient-emerald {
+    @apply bg-gradient-to-r from-quetzal via-iridescent to-tropical bg-clip-text text-transparent;
+  }
+
+  .text-gradient-palette {
+    @apply bg-gradient-to-r from-iridescent via-turquoise to-tropical bg-clip-text text-transparent;
+  }
+}

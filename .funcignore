@@ -1,6 +1,7 @@
 .git*
 test
 infra
+landing
 local.settings.json
 *.md
 ocr-service
