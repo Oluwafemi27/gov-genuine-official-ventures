@@ -19,6 +19,7 @@ jobs:
     env:
       STORAGE: ${{ vars.AZURE_STORAGE_ACCOUNT }}
       SITE: ${{ vars.SITE_URL }}
+      API_BASE: ${{ vars.API_BASE }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -54,5 +55,5 @@ jobs:
           az afd endpoint purge -g "${{ vars.AZURE_RESOURCE_GROUP }}" --profile-name "${{ vars.FRONT_DOOR_PROFILE }}" --endpoint-name "${{ vars.FRONT_DOOR_ENDPOINT || 'gov-assets' }}" --content-paths '/*' --no-wait
       - name: Smoke test
         run: |
-          curl --fail --retry 5 --retry-delay 10 --retry-all-errors "$SITE/api/health"
-          curl --fail --retry 5 --retry-delay 10 --retry-all-errors "$SITE/api/public/schools"
+          curl --fail --retry 5 --retry-delay 10 --retry-all-errors "$API_BASE/health"
+          curl --fail --retry 5 --retry-delay 10 --retry-all-errors "$API_BASE/public/schools"
