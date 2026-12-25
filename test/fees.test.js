@@ -106,14 +106,14 @@ test('bursar account: invite, join, restricted overview, record payments that st
   assert.equal((await call(service, 'bursar-1', 'GET', 'bursar/overview')).httpStatus, 403);
 });
 
-test('parents with several children can switch between them with one sign-in', async () => {
+test('student portal returns only the one student selected by full name and parent phone', async () => {
   const { service, login, state, version } = await setup();
-  assert.equal(login.profile.siblings.length, 0);
+  assert.equal('siblings' in login.profile, false);
   state.classes[0].stu.push('Chidi Obi'); state.classes[0].parent[2] = '08031234567';
   assert.equal((await call(service, 'owner', 'PUT', 'state', { state, baseVersion: version })).httpStatus, 200);
   const again = await call(service, null, 'POST', 'public/student/login', { schoolId: 'fee-school', student: 'Ada Obi', phone: '08031234567' });
-  assert.deepEqual(again.profile.siblings.map((s) => s.name), ['Chidi Obi']);
-  const sw = await call(service, null, 'POST', 'public/student/switch', { token: again.token, student: 'Chidi Obi' });
-  assert.equal(sw.httpStatus, 200); assert.equal(sw.profile.student.name, 'Chidi Obi'); assert.deepEqual(sw.profile.siblings.map((s) => s.name), ['Ada Obi']);
-  assert.equal((await call(service, null, 'POST', 'public/student/switch', { token: again.token, student: 'Bola Ade' })).httpStatus, 404);
+  assert.equal('siblings' in again.profile, false);
+  assert.equal((await call(service, null, 'POST', 'public/student/switch', { token: again.token, student: 'Chidi Obi' })).httpStatus, 404);
+  const chidi = await call(service, null, 'POST', 'public/student/login', { schoolId: 'fee-school', student: 'Chidi Obi', phone: '08031234567' });
+  assert.equal(chidi.httpStatus, 200); assert.equal(chidi.profile.student.name, 'Chidi Obi');
 });

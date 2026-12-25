@@ -13,17 +13,18 @@ const problems = [];
   const report = cls('JSS 3', ['Mathematics'], ['Ada Obi']); Object.assign(report, { st: 'Approved', pub: 1, sc: { 0: { Mathematics: ['30', '40'] } } }); state.classes.push(report);
   ok('school seeded', (await api('PUT', 'state', { state }, 'owner')).version);
   const browser = await chromium.launch({ args: process.env.NO_SANDBOX ? ['--no-sandbox'] : [] });
-  async function page(user, hash = '') {
+  async function page(user, hash = '', { diditEnabled = false, publicDelay = 0, wait = 1200 } = {}) {
     const c = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, acceptDownloads: true });
     await c.route('**/fonts.*/**', (r) => r.abort());
-    await c.route('**/gov-config.js', (r) => r.fulfill({ body: "window.GOV_CONFIG={apiBase:'/api'}", contentType: 'text/javascript' }));
+    await c.route('**/gov-config.js', (r) => r.fulfill({ body: `window.GOV_CONFIG=${JSON.stringify({ apiBase: '/api', diditEnabled })}`, contentType: 'text/javascript' }));
     await c.route('**/gov-frontend.js', (r) => r.fulfill({ body: fs.readFileSync(ROOT + '/gov-frontend.js', 'utf8') + AUTH, contentType: 'text/javascript' }));
+    if (publicDelay) await c.route('**/api/public/school**', async (r) => { await new Promise((resolve) => setTimeout(resolve, publicDelay)); await r.continue(); });
     if (user) await c.addInitScript((u) => { localStorage.u = u; }, user);
     const p = await c.newPage(); p.setDefaultTimeout(10000);
     p.on('pageerror', (e) => problems.push('script error: ' + e.message));
     p.on('console', (m) => { if (m.type() === 'error' && !p.expectErrors && !/Failed to load resource/.test(m.text())) problems.push('console: ' + m.text()); });
     p.on('response', (r) => { if (r.status() >= 400 && !p.expectErrors) problems.push(r.status() + ' ' + r.url()); });
-    await p.goto(B + hash); await p.waitForTimeout(1200); return p;
+    await p.goto(B + hash); await p.waitForTimeout(wait); return p;
   }
   const sheetText = (p) => p.locator('#sheet.show #sh').innerText();
   const closeSheet = (p) => p.evaluate(() => closeS());
@@ -31,6 +32,10 @@ const problems = [];
   const download = async (p, click, name) => { const [d] = await Promise.all([p.waitForEvent('download', { timeout: 20000 }), click()]); const file = OUT + '/' + (name || d.suggestedFilename()); await d.saveAs(file); return fs.readFileSync(file); };
   const png = (b) => b.length > 3000 && b.subarray(1, 4).toString() === 'PNG', pdf = (b) => b.length > 3000 && b.subarray(0, 5).toString() === '%PDF-';
   const awayAndBack = async (p) => { await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await p.waitForTimeout(900); };
+
+  const kyc = await page('owner', '#kyc', { diditEnabled: true });
+  ok('Didit verification requests a live face check without photo uploads', /NIN/.test(await kyc.innerText('#app')) && /live face check/.test(await kyc.innerText('#app')) && !(await kyc.locator('#app input[type=file]').count()));
+  await kyc.context().close();
 
   /* teacher workspace (owner) */
   const t = await page('owner', '#cbt');
@@ -124,6 +129,24 @@ const problems = [];
     ok('owner downloads a pupil report PDF', pdf(await download(o, () => o.click('text=Download PDF'), 'owner.pdf'))); }
 
   /* public website */
+  const portal = await page(null, '?school=ui-school#student');
+  await portal.locator('#stName').waitFor();
+  ok('school student portal is bound to this school and asks only two sign-in fields', await portal.locator('#stBox input').count() === 2 && await portal.locator('#app select').count() === 0 && !/Find my school|Choose a school/.test(await portal.innerText('#app')));
+  await portal.fill('#stName', 'Ada Obi'); await portal.fill('#stPhone', '08031234567'); await portal.click('button[type=submit]');
+  await portal.getByText('Published results', { exact: true }).waitFor();
+  ok('student signs in with name and registered parent phone', (await portal.innerText('#app')).includes('Ada Obi') && (await portal.innerText('#app')).includes('My courses'));
+  await portal.setViewportSize({ width: 1280, height: 900 });
+  ok('student dashboard uses a two-column desktop layout without horizontal overflow', await portal.locator('.st-grid').evaluate((e) => getComputedStyle(e).gridTemplateColumns.split(' ').length) === 2 && await portal.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await portal.setViewportSize({ width: 390, height: 844 });
+  ok('student dashboard collapses cleanly on mobile without horizontal overflow', await portal.locator('.st-grid').evaluate((e) => getComputedStyle(e).gridTemplateColumns.split(' ').length) === 1 && await portal.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await portal.context().close();
+  const delayedSite = await page(null, '?school=ui-school#site', { publicDelay: 700, wait: 100 });
+  ok('school preview shows a loading state during the fetch', /Loading school website/.test(await delayedSite.innerText('#app')) && !/isn’t available yet/.test(await delayedSite.innerText('#app')));
+  await delayedSite.waitForFunction(() => document.querySelector('#app')?.innerText.includes('UI School'));
+  await delayedSite.context().close();
+  const missingSite = await page(null, '?school=missing-school#site');
+  ok('missing or unpublished school is unavailable after the fetch completes', /isn’t available yet/.test(await missingSite.innerText('#app')));
+  await missingSite.context().close();
   for (const where of ['?school=ui-school#site', '?school=ui-school#sch-about', '?school=ui-school#sch-academics', '?school=ui-school#sch-admissions', '?school=ui-school#sch-life', '?school=ui-school#sch-news', '?school=ui-school#sch-contact', '?school=ui-school#portal', '#landing', '#map']) {
     const before = problems.length, q = await page(null, where);
     ok('public ' + where, problems.length === before && (await q.innerText('#app')).length > 50, problems.slice(before).join(' | ')); await q.context().close();

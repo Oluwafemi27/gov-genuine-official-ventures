@@ -33,8 +33,6 @@
     "DIDIT_WEBHOOK_SECRET": "",
     "DIDIT_BASE_URL": "https://verification.didit.me/v3/session/",
     "DIDIT_CALLBACK_URL": "",
-    "DIDIT_LANGUAGE": "en",
-    "DIDIT_ID_COUNTRY": "NGA",
-    "DIDIT_ID_TYPE": "NIN"
+    "DIDIT_LANGUAGE": "en"
   }
 }

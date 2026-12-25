@@ -25,7 +25,7 @@ Push to `main`. The workflow runs tests, deploys the Function App, builds the si
 ## 4. Post-deploy checklist
 1. Firebase console > Authentication > Authorized domains: add the Front Door host and your custom domain.
 2. Paystack is per school: each school owner pastes their own secret key on the Fees page, then adds the webhook address shown there (`<api>/paystack/webhook/<school-id>`) in their Paystack dashboard. Remove any old `PAYSTACK_*` app settings.
-3. Didit (if used): webhook `https://<site-host>/api/webhooks/didit`, set `DIDIT_*` values, then repository variable `DIDIT_ENABLED=true`.
+3. Didit (if used): configure the `DIDIT_WORKFLOW_ID` workflow to validate Nigerian NIN against NIMC and require a successful liveness check; the app only accepts approval when both results are present. Set `DIDIT_API_KEY`, `DIDIT_WORKFLOW_ID`, and `DIDIT_WEBHOOK_SECRET`, use webhook `https://<site-host>/api/webhooks/didit`, then set repository variable `DIDIT_ENABLED=true`. NIN and face capture happen in Didit; the app does not accept uploaded identity photos.
 4. Add the first owner/admin: put their Firebase uid in `ENTRA_OWNER_USER_IDS` (comma-separated) if you use the owner admin view.
 5. Custom domain: add it to the Front Door endpoint (CNAME + managed certificate), then update `APP_ORIGIN` and `SITE_ORIGIN` and redeploy.
 6. Optional lock-down: once the site and `API_BASE` go through Front Door (leave `API_BASE` unset so the site calls `/api`), redeploy with `restrictApiToFrontDoor=true` so the Function App cannot be hit directly, bypassing the WAF.

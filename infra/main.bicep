@@ -27,7 +27,7 @@ param termiiApiKey string = ''
 param termiiSenderId string = 'GOV'
 // Optional: origin used in sitemap/canonical URLs when it differs from the first appOrigin.
 param siteOrigin string = ''
-// Didit hosted KYC (leave empty to keep the manual review flow).
+// Didit hosted NIN and face verification. The workflow must include Nigeria NIN validation and liveness.
 @secure()
 param diditApiKey string = ''
 param diditWorkflowId string = ''
