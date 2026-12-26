@@ -72,3 +72,8 @@
     @apply bg-gradient-to-r from-iridescent via-turquoise to-tropical bg-clip-text text-transparent;
   }
 }
+
+/* Phones: let grid and flex children shrink, and keep decorative glows from widening the page. */
+.grid > * { min-width: 0; }
+img { max-width: 100%; }
+#root { overflow-x: clip; }

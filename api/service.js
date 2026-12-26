@@ -624,19 +624,22 @@ function createService({ db, env, sms, blobs, didit, seo, pdfText, ocr, psFetch:
     const qBuf = pdfBuffer(body.questionsPdf, 'questions'), aBuf = pdfBuffer(body.answersPdf, 'answers');
     if (!qBuf) fail(400, 'Upload the questions PDF');
     const qText = await readPaper(qBuf, 'questions file');
-    const { questions, skipped } = pdfq.parseQuestions(qText);
+    const { questions, skipped, pictures = [] } = pdfq.parseQuestions(qText);
     if (!questions.length) fail(422, 'No questions were found. Number each question (1. 2. 3.) and put the options on lines starting A. B. C. D.');
     if (questions.length > 200) fail(422, 'A test can have at most 200 questions. Split the paper into two PDFs.');
     let key = null;
     if (aBuf) {
-      key = pdfq.parseAnswerKey(await readPaper(aBuf, 'answers file'));
+      const aText = await readPaper(aBuf, 'answers file'), written = pdfq.parseWrittenKey(aText);
+      for (const k of skipped) if (written.has(k.num)) k.answer = written.get(k.num);
+      key = pdfq.parseAnswerKey(aText);
       if (!key.size) fail(422, 'No answers were found in the answers PDF. Write them like "1. B   2. C   3. A".');
     }
     const { missing, invalid } = pdfq.applyAnswers(questions, key), problems = [];
     if (missing.length) problems.push(`No correct answer found for question ${missing.slice(0, 10).join(', ')}${missing.length > 10 ? ' and more' : ''}. Upload the answers PDF or write "Answer: B" under each question.`);
     if (invalid.length) problems.push(`The answer for question ${invalid.slice(0, 10).join(', ')} is not one of its options.`);
     const preview = questions.map(({ num, text, options, answer, marks, type }) => ({ num, text, options, answer, marks, type }));
-    if (body.preview) return { preview: true, questions: preview, skipped, problems, totalMarks: preview.reduce((n, q) => n + q.marks, 0) };
+    const notes = pictures.length ? [`Pictures were not imported. Check question ${pictures.join(', ')} and those after it: they may need a passage or poster that students must be given.`] : [];
+    if (body.preview) return { preview: true, questions: preview, skipped, problems, notes, totalMarks: preview.reduce((n, q) => n + q.marks, 0) };
     if (problems.length) fail(422, problems.join(' '));
     const made = await routes['POST cbt/questions'].fn({ user, body: { classId: body.classId, subject, topic: body.topic, questions: preview.map(({ text, options, answer, marks, type }) => ({ text, options, answer, marks, type })) } });
     const made_exam = await routes['POST cbt/exams'].fn({ user, body: { classId: body.classId, subject, kind: body.kind, title: body.title, term: body.term, session: body.session, durationMin: body.durationMin, opensAt: body.opensAt, closesAt: body.closesAt, questionIds: made.questions.map((q) => q.id), resultVisibility: body.resultVisibility === 'hidden' ? 'hidden' : 'after-submit' } });

@@ -50,7 +50,7 @@ const SUBS = ['English Language', 'Mathematics', 'Basic Science', 'Basic Technol
   for (const [i, design, label] of [[0, 'Auto', 'print-senior15'], [1, 'Auto', 'print-junior15'], [2, 'Auto', 'print-senior9'], [0, 'Classic', 'print-classic']]) {
     await open(i, design);
     await o.evaluate(() => { window.print = () => {}; });
-    await o.locator('button:visible', { hasText: 'Print' }).first().click(); await o.waitForSelector('#gov-print img', { state: 'attached' });
+    await o.locator('button:visible', { hasText: 'Print' }).first().click(); await o.waitForSelector('body.img-print #gov-print img', { state: 'attached' });
     await o.pdf({ path: OUT + '/' + label + '.pdf', preferCSSPageSize: true, printBackground: true });
     ok(label + ': prints on one page', /\/Count 1[\n\/>]/.test(fs.readFileSync(OUT + '/' + label + '.pdf', 'latin1')));
     await o.evaluate(() => dispatchEvent(new Event('afterprint')));

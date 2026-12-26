@@ -4,7 +4,7 @@ import { Reveal } from '@/components/Reveal';
 import { TRUST_RAIL } from '@/data/features';
 import { PALETTE } from '@/lib/palette';
 
-const SUPPORT_WHATSAPP = (import.meta.env.VITE_SUPPORT_WHATSAPP ?? '').replace(/\D/g, '');
+const SUPPORT_WHATSAPP = (import.meta.env.VITE_SUPPORT_WHATSAPP || '2347030991845').replace(/\D/g, '');
 
 interface CtaBandProps {
   readonly focusSignal: number;

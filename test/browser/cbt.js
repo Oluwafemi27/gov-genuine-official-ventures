@@ -23,7 +23,8 @@ const problems = [];
     const p = await c.newPage(); p.setDefaultTimeout(10000);
     p.on('pageerror', (e) => problems.push('script error: ' + e.message));
     p.on('console', (m) => { if (m.type() === 'error' && !p.expectErrors && !/Failed to load resource/.test(m.text())) problems.push('console: ' + m.text()); });
-    p.on('response', (r) => { if (r.status() >= 400 && !p.expectErrors) problems.push(r.status() + ' ' + r.url()); });
+    p.on('response', (r) => { // The app probes for /landing/ with HEAD and falls back when it is not published, as on this test server.
+      if (r.status() >= 400 && !p.expectErrors && !(r.request().method() === 'HEAD' && r.url().endsWith('/landing/'))) problems.push(r.status() + ' ' + r.url()); });
     await p.goto(B + hash); await p.waitForTimeout(wait); return p;
   }
   const sheetText = (p) => p.locator('#sheet.show #sh').innerText();

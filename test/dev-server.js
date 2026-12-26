@@ -25,6 +25,6 @@ http.createServer(async (req, res) => {
   }
   const file = path.join(root, url.pathname === '/' ? 'index.html' : url.pathname);
   // Like Azure static websites with 404-document=index.html.
-  if (!/(index\.html|gov-[a-z]+\.js|vendor[\\/].+\.js)$/.test(file) || !fs.existsSync(file)) return res.writeHead(404, { 'content-type': 'text/html; charset=utf-8' }).end(fs.readFileSync(path.join(root, 'index.html')));
-  res.writeHead(200, { 'content-type': file.endsWith('.html') ? 'text/html; charset=utf-8' : 'text/javascript' }).end(fs.readFileSync(file));
+  if (!/(index\.html|gov-[a-z]+\.js|vendor[\\/].+\.(js|woff2))$/.test(file) || !fs.existsSync(file)) return res.writeHead(404, { 'content-type': 'text/html; charset=utf-8' }).end(fs.readFileSync(path.join(root, 'index.html')));
+  res.writeHead(200, { 'content-type': file.endsWith('.html') ? 'text/html; charset=utf-8' : file.endsWith('.woff2') ? 'font/woff2' : 'text/javascript' }).end(fs.readFileSync(file));
 }).listen(4173, '127.0.0.1');
