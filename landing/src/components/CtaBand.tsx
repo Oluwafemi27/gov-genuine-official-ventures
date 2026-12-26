@@ -29,7 +29,7 @@ export function CtaBand({ focusSignal }: CtaBandProps) {
   };
 
   return (
-    <section id="contact" className="on-dark relative overflow-hidden bg-jungle py-24 sm:py-32">
+    <section id="contact" className="on-dark relative overflow-hidden bg-jungle py-14 sm:py-24 lg:py-32">
       <div
         className="pointer-events-none absolute inset-x-0 top-0 h-px bg-rule-emerald opacity-70"
         aria-hidden="true"

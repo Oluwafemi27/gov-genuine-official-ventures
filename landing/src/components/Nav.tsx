@@ -100,7 +100,7 @@ export function Nav({ onOpenContact }: NavProps) {
           <div className="flex items-center gap-3">
             <a
               href={appLink('login')}
-              className="hidden text-sm font-semibold text-white/70 transition-colors hover:text-white sm:inline-flex"
+            className="inline-flex items-center rounded-full border border-white/15 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-white/10 sm:border-0 sm:px-0 sm:py-0 sm:text-white/70 sm:hover:bg-transparent sm:hover:text-white"
             >
               Log in
             </a>
@@ -163,7 +163,7 @@ export function Nav({ onOpenContact }: NavProps) {
                 <a
                   href={link.href}
                   onClick={() => setOpen(false)}
-                  className="flex items-baseline gap-4 border-b border-white/10 py-4 font-display text-3xl font-semibold text-white/90 transition-colors hover:text-white"
+                  className="flex items-baseline gap-4 border-b border-white/10 py-3 font-display text-2xl font-semibold text-white/90 transition-colors hover:text-white"
                   style={{ transitionDelay: `${index * 40}ms` }}
                 >
                   <span className="font-sans text-xs font-semibold tabular-nums text-olive/80">
