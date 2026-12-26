@@ -5,7 +5,7 @@ import { asset } from '@/lib/paths';
 
 export function Brief() {
   return (
-    <section id="platform" className="relative bg-ink-50 py-24 sm:py-32">
+    <section id="platform" className="relative bg-ink-50 py-14 sm:py-24 lg:py-32">
       <div className="mx-auto max-w-shell px-5 sm:px-8">
         <div className="grid gap-14 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:items-center lg:gap-20">
           {/* Portrait */}
@@ -27,7 +27,7 @@ export function Brief() {
               </div>
 
               <div className="absolute -bottom-6 -right-4 max-w-[15rem] rounded-2xl border border-white/60 bg-white/90 p-5 shadow-card backdrop-blur sm:-right-8">
-                <p className="font-display text-3xl font-bold text-quetzal">
+                <p className="font-display text-2xl sm:text-3xl font-bold text-quetzal">
                   <Counter value={100} suffix="%" />
                 </p>
                 <p className="mt-1.5 text-xs font-semibold leading-snug text-ink-600">
@@ -101,7 +101,7 @@ export function Brief() {
           {STATS.map((stat, index) => (
             <Reveal key={stat.label} delay={index * 80}>
               <div className="h-full bg-white p-8 transition-colors duration-500 hover:bg-ink-50">
-                <p className="font-display text-5xl font-bold text-jungle">
+                <p className="font-display text-4xl sm:text-5xl font-bold text-jungle">
                   <Counter value={stat.value} suffix={stat.suffix} />
                 </p>
                 <p className="mt-3 font-display text-lg font-semibold text-ink-800">{stat.label}</p>

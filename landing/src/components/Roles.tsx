@@ -11,7 +11,7 @@ import { ROLE_SHADE_NAMES, PALETTE, roleTokens } from '@/lib/palette';
  */
 export function Roles() {
   return (
-    <section id="roles" className="on-dark relative overflow-hidden bg-jungle py-24 sm:py-32">
+    <section id="roles" className="on-dark relative overflow-hidden bg-jungle py-14 sm:py-24 lg:py-32">
       {/* Ambient depth */}
       <div
         className="pointer-events-none absolute -left-40 top-20 h-[36rem] w-[36rem] rounded-full opacity-[0.16] blur-[110px]"

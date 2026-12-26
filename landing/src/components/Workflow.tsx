@@ -10,7 +10,7 @@ import { ROLE_SHADE_NAMES, roleTokens } from '@/lib/palette';
  */
 export function Workflow() {
   return (
-    <section id="workflow" className="relative overflow-hidden bg-ink-50 py-24 sm:py-32">
+    <section id="workflow" className="relative overflow-hidden bg-ink-50 py-14 sm:py-24 lg:py-32">
       <div className="mx-auto max-w-shell px-5 sm:px-8">
         <div className="max-w-2xl">
           <Reveal>

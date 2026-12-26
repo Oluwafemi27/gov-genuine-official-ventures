@@ -163,7 +163,7 @@ export function Nav({ onOpenContact }: NavProps) {
                 <a
                   href={link.href}
                   onClick={() => setOpen(false)}
-                  className="flex items-baseline gap-4 border-b border-white/10 py-4 font-display text-3xl font-semibold text-white/90 transition-colors hover:text-white"
+                  className="flex items-baseline gap-4 border-b border-white/10 py-3 font-display text-2xl font-semibold text-white/90 transition-colors hover:text-white"
                   style={{ transitionDelay: `${index * 40}ms` }}
                 >
                   <span className="font-sans text-xs font-semibold tabular-nums text-olive/80">

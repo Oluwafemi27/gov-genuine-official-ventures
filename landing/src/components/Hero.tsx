@@ -55,7 +55,7 @@ export function Hero({ onOpenContact }: HeroProps) {
         aria-hidden="true"
       />
 
-      <div className="mx-auto grid w-full max-w-shell gap-14 px-5 sm:px-8 lg:grid-cols-[minmax(0,1fr)_26rem] lg:items-center lg:gap-10">
+      <div className="mx-auto grid w-full max-w-shell gap-10 px-5 sm:px-8 lg:grid-cols-[minmax(0,1fr)_26rem] lg:items-center lg:gap-10">
         {/* Copy */}
         <div className="max-w-2xl">
           <div className="animate-fade-up inline-flex items-center gap-2.5 rounded-full border border-white/15 bg-white/[0.06] px-4 py-2 backdrop-blur-sm">
@@ -121,7 +121,7 @@ export function Hero({ onOpenContact }: HeroProps) {
 
           {/* Trust facts */}
           <dl
-            className="animate-fade-up mt-14 grid max-w-2xl grid-cols-2 gap-x-6 gap-y-6 border-t border-white/10 pt-8 sm:grid-cols-4"
+            className="animate-fade-up mt-10 grid max-w-2xl grid-cols-2 gap-x-6 gap-y-6 border-t border-white/10 pt-8 sm:grid-cols-4"
             style={{ animationDelay: '340ms' }}
           >
             {[
