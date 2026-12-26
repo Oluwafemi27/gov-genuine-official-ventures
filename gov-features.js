@@ -279,6 +279,13 @@ hydrateFromBackend = async function () {
     let session = null;
     try { session = await window.GOVAuth.start(); } catch (e) { console.warn('Sign-in is unavailable', e); }
     if (session) userId = session.localAccountId;
+    // The marketing site is published at /landing/. Signed-out visitors on the
+    // public front door go there; signed-in people and shared links
+    // (?school=<id>, #join-..., #portal) stay in the app.
+    if (!session && !publicId && /^#?(landing)?$/.test(location.hash) && !location.pathname.startsWith('/landing')) {
+      location.replace('/landing/');
+      return;
+    }
     if (session && !publicId) { if (!(await afterSignIn(/^#?(landing|login)?$/.test(location.hash)))) bootFailed = true; }
     else if (publicId) {
       window.GOV_PUBLIC_SITE_STATUS = 'loading';
@@ -293,7 +300,7 @@ hydrateFromBackend = async function () {
     if (publicId) { window.GOV_PUBLIC_SITE_STATUS = 'error'; draw(); }
     alertT(msg(e));
   }
-  finally { booting = false; }
+  finally { booting = false; window.__govBooted = true; }
 };
 signInUser = async function () {
   let account;

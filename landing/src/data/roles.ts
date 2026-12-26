@@ -1,4 +1,5 @@
-import type { RoleId } from '@/lib/palette';
+﻿import type { RoleId } from '@/lib/palette';
+import { asset } from '@/lib/paths';
 
 /**
  * The six people a school platform has to serve.
@@ -32,7 +33,7 @@ export const ROLES: readonly Role[] = [
     kicker: 'The proprietor',
     tagline: 'The school, verified and in control.',
     stage: 'Approves and signs',
-    portrait: '/images/role-owner.jpg',
+    portrait: asset('images/role-owner.jpg'),
     portraitAlt: 'Portrait of a Nigerian school proprietor in a dark suit',
     portraitCredit: 'Ifeyinka Adeyemo / Pexels',
     capabilities: [
@@ -48,7 +49,7 @@ export const ROLES: readonly Role[] = [
     kicker: 'The class teacher',
     tagline: 'Enter scores once. Submit them cleanly.',
     stage: 'Enters and submits',
-    portrait: '/images/role-teacher.jpg',
+    portrait: asset('images/role-teacher.jpg'),
     portraitAlt: 'Portrait of a Nigerian teacher beside a classroom whiteboard',
     portraitCredit: 'The Oluseyi / Pexels',
     capabilities: [
@@ -64,7 +65,7 @@ export const ROLES: readonly Role[] = [
     kicker: 'The accounts desk',
     tagline: 'Fees, receipts and a ledger that balances.',
     stage: 'Records and receipts',
-    portrait: '/images/role-bursar.jpg',
+    portrait: asset('images/role-bursar.jpg'),
     portraitAlt: 'Portrait of a Nigerian bursar seated at an office desk',
     portraitCredit: 'Pexels contributor',
     capabilities: [
@@ -80,7 +81,7 @@ export const ROLES: readonly Role[] = [
     kicker: 'The pupil',
     tagline: 'Your own record, on your own phone.',
     stage: 'Reads published reports',
-    portrait: '/images/role-student.jpg',
+    portrait: asset('images/role-student.jpg'),
     portraitAlt: 'Portrait of a smiling Nigerian schoolboy in uniform',
     portraitCredit: 'Chidi Young / Pexels',
     capabilities: [
@@ -96,7 +97,7 @@ export const ROLES: readonly Role[] = [
     kicker: 'The family',
     tagline: 'One code. Every answer.',
     stage: 'Verifies and pays',
-    portrait: '/images/role-parent.jpg',
+    portrait: asset('images/role-parent.jpg'),
     portraitAlt: 'Portrait of a Nigerian mother in traditional dress holding her baby',
     portraitCredit: 'Matazu multimedia / Pexels',
     capabilities: [
@@ -112,7 +113,7 @@ export const ROLES: readonly Role[] = [
     kicker: 'The public',
     tagline: 'Find the school. See the proof.',
     stage: 'Browses and checks',
-    portrait: '/images/role-visitor.jpg',
+    portrait: asset('images/role-visitor.jpg'),
     portraitAlt: 'Portrait of a Nigerian man in a white blazer',
     portraitCredit: 'Monstera Production / Pexels',
     capabilities: [

@@ -1,4 +1,5 @@
-import type { RoleId } from '@/lib/palette';
+﻿import type { RoleId } from '@/lib/palette';
+import { asset } from '@/lib/paths';
 
 export interface Testimonial {
   readonly role: RoleId;
@@ -23,7 +24,7 @@ export const TESTIMONIALS: readonly Testimonial[] = [
     name: 'Mrs. Adaeze Nwosu',
     position: 'Proprietor',
     school: 'Bright Horizon Academy, Lagos',
-    avatar: '/images/quote-owner.jpg',
+    avatar: asset('images/quote-owner.jpg'),
     avatarAlt: 'Portrait of a Nigerian school proprietor in a suit and headwrap',
     credit: 'Pexels contributor',
   },
@@ -34,18 +35,18 @@ export const TESTIMONIALS: readonly Testimonial[] = [
     name: 'Mr. Emeka Obi',
     position: 'Subject Teacher',
     school: 'Crownfield Secondary, Port Harcourt',
-    avatar: '/images/quote-teacher.jpg',
+    avatar: asset('images/quote-teacher.jpg'),
     avatarAlt: 'Portrait of a Nigerian teacher in a blazer',
     credit: 'Pexels contributor',
   },
   {
     role: 'parent',
     quote:
-      'I saw my son’s result on my phone in the evening. No queue at the school office, no missed notice, and the report showed the school seal and the class position.',
+      'I saw my sonâ€™s result on my phone in the evening. No queue at the school office, no missed notice, and the report showed the school seal and the class position.',
     name: 'Mrs. Fatima Bello',
     position: 'Parent',
     school: 'Bright Horizon Academy, Lagos',
-    avatar: '/images/quote-parent.jpg',
+    avatar: asset('images/quote-parent.jpg'),
     avatarAlt: 'Portrait of a Nigerian mother with her children',
     credit: 'Donviour Photography / Pexels',
   },
@@ -73,37 +74,37 @@ export interface GalleryItem {
 
 export const GALLERY: readonly GalleryItem[] = [
   {
-    src: '/images/gallery-1.jpg',
+    src: asset('images/gallery-1.jpg'),
     alt: 'A teacher in a hijab explaining a diagram on a whiteboard in a Lagos classroom',
     caption: 'Teaching',
     credit: 'The Oluseyi / Pexels',
   },
   {
-    src: '/images/gallery-2.jpg',
+    src: asset('images/gallery-2.jpg'),
     alt: 'Students in uniform working together around a desk in a classroom',
     caption: 'Learning together',
     credit: 'Tosin Olowoleni / Pexels',
   },
   {
-    src: '/images/gallery-3.jpg',
+    src: asset('images/gallery-3.jpg'),
     alt: 'An instructor leading a training session with uniformed students',
     caption: 'Classrooms',
     credit: 'ARISTIDE OUEDRAOGO / Pexels',
   },
   {
-    src: '/images/gallery-4.jpg',
+    src: asset('images/gallery-4.jpg'),
     alt: 'High school girls in uniform moving through a classroom corridor',
     caption: 'Students',
     credit: 'Tosin Olowoleni / Pexels',
   },
   {
-    src: '/images/gallery-5.jpg',
+    src: asset('images/gallery-5.jpg'),
     alt: 'A mother walking with her children on a street',
     caption: 'Families',
     credit: 'Donviour Photography / Pexels',
   },
   {
-    src: '/images/gallery-6.jpg',
+    src: asset('images/gallery-6.jpg'),
     alt: 'Students concentrating on their studies in a classroom',
     caption: 'Results',
     credit: 'Tosin Olowoleni / Pexels',
