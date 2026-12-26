@@ -1654,13 +1654,13 @@ return`<div class="dh">${LOGO}<b>GOV</b><button class="x" onclick="closeD()" ari
 function draw(){let r=location.hash.slice(1)||"landing";if(r.startsWith("join-"))r="join";if(r.startsWith("verify-"))r="verify";if(!R[r])r="landing";
 // Hold the public landing view until the boot check has decided whether this
 // visitor belongs on the marketing site (/landing/) or in the app.
-if(r==="landing"&&!S.sess&&!window.__govBooted&&!location.pathname.startsWith("/landing"))return;
+if(!__govHydrated&&!__tried&&!window.__govBooted)setTimeout(()=>Promise.resolve(hydrateFromBackend()).then(()=>{if(window.__govBooted&&location.hash&&location.hash!=="#landing")draw()}),0);if(r==="landing"&&!S.sess&&!window.__govBooted&&!location.pathname.startsWith("/landing"))return;
 if(r==="welcome"&&!(S.u&&S.u.biz))r="business";
 const T=S.sess==="teacher"&&S.team[S.as]&&S.team[S.as].joined,O=S.sess==="owner"&&S.u&&S.u.in;
 	if(!PUB.includes(r)){if(T){if(!["tdash","klass","pupil","tnotifs","help","profile","cbt"].includes(r))r="tdash"}else if(O){if(!S.u.done&&!ONB.includes(r)&&!(S.isOwner&&(r==="admin"||r==="platform")))r=S.u.biz?"signature":"business";else if(!ONB.includes(r)&&!["dashboard","admin","enquiries","platform","classes","klass","pupil","team","fees","crm","feecrm","analytics","alerts","account","brand","help","webed","templates","rdesign","profile","cbt"].includes(r))r="dashboard"}else r="landing"}
 if(!T&&!O&&S.sess){S.sess=null}
 if(T&&(!S.classes[S.kc]||S.classes[S.kc].t!=S.as))S.kc=S.classes.findIndex(c=>c.t==S.as);
-if(!__govHydrated&&!__tried)setTimeout(()=>hydrateFromBackend(),0);
+
 const app=(T||O)&&!PUB.includes(r)&&!ONB.includes(r);document.body.className=app?"app":"";
 $("topw").innerHTML=app?`<div class="top card"><button class="mbtn" onclick="openD()" aria-label="Open menu">${I("more",22)} Menu</button><a class="logo" href="#${T?"tdash":"dashboard"}">${LOGO}GOV</a><a class="mbtn" href="#help">${I("help",22)} Help</a></div>`:r==="landing"?lhead():(r==="site"||r==="portal"||r==="school-result"||r.startsWith("sch-"))?"":`<div class="top"><a class="logo" href="#landing">${LOGO}GOV</a></div>`;
 $("nav").style.display=app?"":"none";$("nav").innerHTML=app?(T?[["tdash","home","Home"],["klass","grade","My class"],["profile","profile","Profile"]]:[["dashboard","home","Home"],["classes","school","Classes"],["team","team","Teachers"],["alerts","bell","Alerts"],["rdesign","doc","Result design"],["cbt","book","CBT"]]).map(n=>`<a href="#${n[0]}" class="${r===n[0]?"on":""}"><b>${I(n[1],22)}</b>${n[2]}</a>`).join(""):"";$("side").style.display=app?"":"none";$("side").innerHTML=app?drawer(r):"";
