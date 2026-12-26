@@ -271,6 +271,9 @@ async function afterSignIn(navigate) {
     return false;
   }
 }
+// Falls back to the app's own landing view when the marketing site is not published.
+function showAppLanding() { window.__govBooted = true; draw(); }
+
 // The one start-up path. It runs once per page load and never reloads the page.
 hydrateFromBackend = async function () {
   if (booted || booting || bootFailed) return; booting = true;
@@ -279,6 +282,15 @@ hydrateFromBackend = async function () {
     let session = null;
     try { session = await window.GOVAuth.start(); } catch (e) { console.warn('Sign-in is unavailable', e); }
     if (session) userId = session.localAccountId;
+    // The marketing site is published at /landing/. Signed-out visitors on the
+    // public front door go there; signed-in people and shared links
+    // (?school=<id>, #join-..., #portal) stay in the app.
+    if (!session && !publicId && /^#?(landing)?$/.test(location.hash) && !location.pathname.startsWith('/landing')) {
+      // Only leave for it once it is confirmed to be published, so a failed
+      // site upload can never leave the front door empty.
+      fetch('/landing/', { method: 'HEAD' }).then(r => { if (r.ok) location.replace('/landing/'); else showAppLanding(); }).catch(showAppLanding);
+      return;
+    }
     if (session && !publicId) { if (!(await afterSignIn(/^#?(landing|login)?$/.test(location.hash)))) bootFailed = true; }
     else if (publicId) {
       window.GOV_PUBLIC_SITE_STATUS = 'loading';
@@ -293,7 +305,7 @@ hydrateFromBackend = async function () {
     if (publicId) { window.GOV_PUBLIC_SITE_STATUS = 'error'; draw(); }
     alertT(msg(e));
   }
-  finally { booting = false; }
+  finally { booting = false; window.__govBooted = true; }
 };
 signInUser = async function () {
   let account;

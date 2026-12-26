@@ -1,6 +1,7 @@
 import { BrandMark } from '@/components/Nav';
 import { Icon } from '@/components/icons/Icon';
 import { FOOTER_COLUMNS, PHOTO_CREDITS, SOCIALS } from '@/data/site';
+import { appLink } from '@/lib/paths';
 
 export function Footer() {
   return (
@@ -35,6 +36,21 @@ export function Footer() {
                   <Icon name={social.icon} size={17} />
                 </a>
               ))}
+            </div>
+
+            <div className="mt-7 flex items-center gap-5 text-sm">
+              <a
+                href={appLink('login')}
+                className="font-semibold text-white/70 transition-colors hover:text-white"
+              >
+                Log in
+              </a>
+              <a
+                href={appLink('join')}
+                className="font-semibold text-white/70 transition-colors hover:text-white"
+              >
+                Join free
+              </a>
             </div>
           </div>
 

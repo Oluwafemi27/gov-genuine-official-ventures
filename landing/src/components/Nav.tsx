@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { NAV_LINKS } from '@/data/site';
 import { PALETTE } from '@/lib/palette';
+import { appLink } from '@/lib/paths';
 
 /** The GOV monogram - a seal built from the palette, not a generic mark. */
 export function BrandMark({ className = 'h-9 w-9' }: { readonly className?: string }) {
@@ -97,6 +98,12 @@ export function Nav({ onOpenContact }: NavProps) {
           </ul>
 
           <div className="flex items-center gap-3">
+            <a
+              href={appLink('login')}
+              className="hidden text-sm font-semibold text-white/70 transition-colors hover:text-white sm:inline-flex"
+            >
+              Log in
+            </a>
             <button
               type="button"
               onClick={onOpenContact}
@@ -177,6 +184,22 @@ export function Nav({ onOpenContact }: NavProps) {
           >
             Launch your school
           </button>
+          <div className="mt-4 flex items-center justify-center gap-6">
+            <a
+              href={appLink('login')}
+              onClick={() => setOpen(false)}
+              className="text-sm font-semibold text-white/70 transition-colors hover:text-white"
+            >
+              Log in
+            </a>
+            <a
+              href={appLink('join')}
+              onClick={() => setOpen(false)}
+              className="text-sm font-semibold text-white/70 transition-colors hover:text-white"
+            >
+              Join free
+            </a>
+          </div>
         </div>
       </div>
     </>

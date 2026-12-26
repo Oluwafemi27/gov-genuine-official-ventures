@@ -1,4 +1,5 @@
 import { PALETTE } from '@/lib/palette';
+import { asset } from '@/lib/paths';
 
 interface HeroProps {
   readonly onOpenContact: () => void;
@@ -39,7 +40,7 @@ export function Hero({ onOpenContact }: HeroProps) {
       {/* Photograph */}
       <div className="absolute inset-0 -z-20">
         <img
-          src="/images/hero-classroom.jpg"
+          src={asset('images/hero-classroom.jpg')}
           alt=""
           aria-hidden="true"
           className="h-full w-full object-cover object-center"

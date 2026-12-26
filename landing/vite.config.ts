@@ -5,6 +5,9 @@ import { fileURLToPath, URL } from 'node:url';
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react()],
+  // Relative base so the same build works at a domain root and under a
+  // sub-path (the Azure static site publishes it at /landing/).
+  base: './',
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),

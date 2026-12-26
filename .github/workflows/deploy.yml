@@ -12,6 +12,12 @@ jobs:
         with: { node-version: 20, cache: npm }
       - run: npm ci
       - run: npm test
+      - name: Build landing site
+        working-directory: landing
+        run: |
+          npm ci
+          npm run build
+          npm run check:palette
   deploy:
     needs: test
     if: github.event_name == 'push'
@@ -25,6 +31,11 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 20, cache: npm }
       - run: npm ci --omit=dev
+      - name: Build landing site
+        working-directory: landing
+        run: |
+          npm ci
+          npm run build
       - uses: azure/login@v2
         with:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
@@ -49,6 +60,12 @@ jobs:
           node -e 'const e=process.env;require("fs").writeFileSync("site/gov-config.js",`window.GOV_CONFIG=${JSON.stringify({apiBase:e.API_BASE||"/api",firebase:{apiKey:e.FIREBASE_API_KEY,authDomain:e.FIREBASE_AUTH_DOMAIN||e.FIREBASE_PROJECT_ID+".firebaseapp.com",projectId:e.FIREBASE_PROJECT_ID,appId:e.FIREBASE_APP_ID||""},supportWhatsApp:e.SUPPORT_WHATSAPP||"",diditEnabled:e.DIDIT_ENABLED==="true"})};\n`)'
           az storage blob service-properties update --account-name "$STORAGE" --static-website --index-document index.html --404-document index.html --auth-mode login
           az storage blob upload-batch --account-name "$STORAGE" -d '$web' -s site --overwrite --auth-mode login --content-cache-control 'public, max-age=300'
+          # The marketing landing site lives beside the app, at /landing/.
+          # The app keeps the origin root because public school links are
+          # shared as origin/?school=<id>#student.
+          mkdir -p site-landing/landing
+          cp -r landing/dist/. site-landing/landing/
+          az storage blob upload-batch --account-name "$STORAGE" -d '$web' -s site-landing --overwrite --auth-mode login --content-cache-control 'public, max-age=300'
       - name: Purge Front Door cache
         if: ${{ vars.AZURE_RESOURCE_GROUP != '' && vars.FRONT_DOOR_PROFILE != '' }}
         run: |
