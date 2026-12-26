@@ -1,6 +1,7 @@
 import { Counter } from '@/components/Counter';
 import { Reveal } from '@/components/Reveal';
 import { STATS } from '@/data/features';
+import { asset } from '@/lib/paths';
 
 export function Brief() {
   return (
@@ -16,7 +17,7 @@ export function Brief() {
               />
               <div className="overflow-hidden rounded-[1.5rem] shadow-lift">
                 <img
-                  src="/images/editorial-owner.jpg"
+                  src={asset('images/editorial-owner.jpg')}
                   alt="A Nigerian school proprietor in a suit and traditional headwrap"
                   className="h-full w-full object-cover"
                   loading="lazy"

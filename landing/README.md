@@ -16,6 +16,34 @@ npm run build      # type-check + palette guard + production bundle
 npm run preview    # serve the production build
 ```
 
+## Where it is published
+
+The CI workflow (`.github/workflows/deploy.yml` in the repository root) builds
+this app and uploads it to the Azure Storage static website **alongside** the
+GOV app:
+
+| Path | Serves |
+| --- | --- |
+| `/` | The GOV app — sign in, dashboards, `#student`, `#portal`, `#join-…`. |
+| `/landing/` | This marketing site. |
+
+The app has to keep the origin root, because public school pages are shared as
+`origin/?school=<id>#student` and those links are already in parents' hands. So
+the landing site is published under `/landing/`, and a signed-out visitor on
+`/` or `#landing` is redirected there by the app.
+
+Vite runs with a **relative base**, so the same build works at a domain root
+and under a sub-path. Assets are resolved through `src/lib/paths.ts` — never
+hard-code an absolute `/images/...` path.
+
+Links back into the app use `appLink('login')` from the same module. They
+resolve to `/#login` by default; set `VITE_GOV_APP_URL` when the app lives on
+another origin.
+
+```bash
+VITE_GOV_APP_URL=https://govhub.ng npm run build
+```
+
 ## Layout
 
 ```
@@ -25,6 +53,7 @@ src/
   lib/
     palette.ts     the GOV palette and the role -> shade assignment
     color.ts       colour maths (contrast, tinting, darkening)
+    paths.ts       sub-path-safe asset and app-link helpers
   styles/fonts.css self-hosted Fraunces + Public Sans (generated)
 public/
   icons/           Simple Icons glyphs (vendored)
