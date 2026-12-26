@@ -4,6 +4,8 @@ import { Reveal } from '@/components/Reveal';
 import { TRUST_RAIL } from '@/data/features';
 import { PALETTE } from '@/lib/palette';
 
+const SUPPORT_WHATSAPP = (import.meta.env.VITE_SUPPORT_WHATSAPP ?? '').replace(/\D/g, '');
+
 interface CtaBandProps {
   readonly focusSignal: number;
 }
@@ -13,7 +15,17 @@ export function CtaBand({ focusSignal }: CtaBandProps) {
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setSubmitted(true);
+    if (!SUPPORT_WHATSAPP) return;
+    const form = new FormData(event.currentTarget);
+    const message = [
+      'New school callback request',
+      `School: ${String(form.get('school') ?? '').trim()}`,
+      `Work email: ${String(form.get('email') ?? '').trim()}`,
+      `Phone: ${String(form.get('phone') ?? '').trim()}`,
+    ].join('\n');
+    window.location.assign(
+      `https://wa.me/${SUPPORT_WHATSAPP}?${new URLSearchParams({ text: message })}`,
+    );
   };
 
   return (
@@ -203,7 +215,7 @@ export function CtaBand({ focusSignal }: CtaBandProps) {
                     type="submit"
                     className="group inline-flex w-full items-center justify-center gap-2.5 rounded-full bg-quetzal px-7 py-4 text-sm font-semibold text-white shadow-glow transition-all duration-300 ease-out-expo hover:-translate-y-0.5 hover:bg-iridescent"
                   >
-                    Request a callback
+                    Continue to WhatsApp
                     <svg
                       viewBox="0 0 20 20"
                       className="h-4 w-4 transition-transform duration-300 ease-out-expo group-hover:translate-x-1"
