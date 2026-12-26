@@ -403,7 +403,7 @@ function createService({ db, env, sms, blobs, didit, seo, pdfText, ocr, psFetch:
   // Public pages
   add('GET', 'public/map', 'none', async () => ({ schools: (await db.find({ type: 'school' })).map(seoLib.mapEntry).filter(Boolean) }));
   add('GET', 'public/schools', 'none', async () => ({ schools: (await db.find({ type: 'school' })).map((r) => pub.directoryEntry(r.id, r.state)).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name)), otp: !!sms }));
-  add('GET', 'public/school', 'none', async ({ query }) => { const r = await school(query.schoolId); if (!r) return { state: null }; const s = pub.publicSite(r.state); if (!s) return { state: null, unpublished: true, otp: !!sms }; s.u.kyc = KYC[statusOf(r)]; return { state: s, otp: !!sms }; });
+  add('GET', 'public/school', 'none', async ({ query }) => { const r = await school(query.schoolId); if (!r) return { state: null }; const s = pub.publicSite(r.state); if (!s) return { state: null, unpublished: true, otp: !!sms }; s.u.schoolId = r.id; s.u.kyc = KYC[statusOf(r)]; return { state: s, otp: !!sms }; });
   const NOMATCH = 'No published result matches these details. Check them or contact the school office.';
   const report = async (r, m) => { const out = pub.report(r.state, m.c, m.k); out.school.kyc = KYC[statusOf(r)]; out.class.code = await issue(r, m.c, m.s); return out; };
   const otpKey = (b) => [safeId(b.schoolId), pub.norm(b.student), pub.norm(b.className), pub.norm(b.term), pub.norm(b.session), String(b.phone || '').replace(/\D/g, '').slice(-10)].join('|');

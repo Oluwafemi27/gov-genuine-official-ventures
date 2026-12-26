@@ -626,7 +626,7 @@ window.stPay = async (id) => {
   try { const r = await post('/public/student/pay', { token: stSaved(), invoiceId: id, amount }); location.href = r.authorizationUrl; }
   catch (e) { if (e.code === 'expired') return stExpired(); alertT(msg(e)); }
 };
-R.pins = () => `<h1>Student results</h1><p>Results are free. Open your school’s student portal to see your child’s profile, results and fees.</p><a class="btn f" href="#student">Open the student portal</a><p class="mut" style="margin-top:12px">Or <a href="#portal">check one result</a> with the parent phone number the school has on file.</p>`;
+R.pins = () => `<h1>Student results</h1><p>Results are free. Open your school’s student portal to see your child’s profile, results and fees.</p>${typeof portalLink === 'function' ? portalLink('student', 'Open the student portal', 'class="btn f"', urlSchool() || (S.u && S.u.schoolId)) : '<a class="btn f" href="#student">Open the student portal</a>'}<p class="mut" style="margin-top:12px">Or <a href="#portal">check one result</a> with the parent phone number the school has on file.</p>`;
 window.stReport = async (i) => {
   const x = (stProfile.results || [])[i], el = $('stReport'); if (!x || !el) return;
   el.innerHTML = '<p class="mut">Opening report…</p>';
