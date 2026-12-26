@@ -42,7 +42,7 @@ export const TESTIMONIALS: readonly Testimonial[] = [
   {
     role: 'parent',
     quote:
-      'I saw my sonâ€™s result on my phone in the evening. No queue at the school office, no missed notice, and the report showed the school seal and the class position.',
+      'I saw my son’s result on my phone in the evening. No queue at the school office, no missed notice, and the report showed the school seal and the class position.',
     name: 'Mrs. Fatima Bello',
     position: 'Parent',
     school: 'Bright Horizon Academy, Lagos',
@@ -122,7 +122,7 @@ export const SOCIALS: readonly SocialLink[] = [
   { icon: 'instagram', label: 'Instagram', href: 'https://instagram.com/' },
   { icon: 'x', label: 'X', href: 'https://x.com/' },
   { icon: 'youtube', label: 'YouTube', href: 'https://youtube.com/' },
-  { icon: 'whatsapp', label: 'WhatsApp', href: 'https://wa.me/' },
+  { icon: 'whatsapp', label: 'WhatsApp', href: 'https://wa.me/2347030991845' },
   { icon: 'telegram', label: 'Telegram', href: 'https://t.me/' },
 ];
 
