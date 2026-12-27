@@ -83,7 +83,7 @@
   /* ---------- counters: animate only when a number is new or has changed ---------- */
   const seen = new Map();
   function counters(route) {
-    document.querySelectorAll('#app .kstrip b,#app .ring b,#app .stat b,#app .live-stats b').forEach((el) => {
+    document.querySelectorAll('#app .kstrip b,#app .ring b,#app .stat b').forEach((el) => {
       const raw = el.textContent.trim(), m = raw.match(/^(₦?)(-?[\d,]+(?:\.\d+)?)(%?)$/); if (!m) return;
       const to = parseFloat(m[2].replace(/,/g, '')), dec = (m[2].split('.')[1] || '').length;
       const label = el.parentElement.querySelector('span,small')?.textContent || '', key = route + '|' + label + '|' + (el.className || '');
@@ -97,8 +97,6 @@
 
   /* ---------- new pages ---------- */
   const baseClasses = R.classes, baseHelp = R.help;
-  const FT = [['shield', 'Get GOV Verified', 'GOV reviews your documents before giving your school a badge.'], ['team', 'Invite your teachers', 'Teachers join only through your invite link and work under your school.'], ['grade', 'Record results', 'Class teachers enter CA and exam scores and submit to you.'], ['fp', 'Approve and sign', 'Review each class, sign and publish.'], ['school', 'Parent portal', 'Parents verify their registered contact and select the student, class and term.'], ['check', 'QR-checkable results', 'Every signed result carries a QR anyone can verify.']];
-
   /* ---------- slideshow behind the signature card: the school's own photos, or three drawn scenes until it has some ---------- */
   const scene = (sky, body) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice"><rect width="400" height="300" fill="${sky}"/>${body}</svg>`)}")`;
   const SCENES = [
@@ -211,34 +209,6 @@
   R.login = () => `<div class="auth"><div class="aside"><h2>Your school’s results, signed and checkable.</h2><ul>${[['shield', 'GOV reviews every school before it earns a verified badge.'], ['fp', 'You sign each class once, and every report carries a QR code anyone can check.'], ['lock', 'Parents see a result only with the phone number the school registered.']].map((x) => `<li>${I(x[0], 20)}<span>${x[1]}</span></li>`).join('')}</ul></div><div class="main">${crumb('#landing', 'Back')}<div class="art">${ART.owner()}</div><h1>Sign in to GOV</h1><p class="mut">Use your email and password, or continue with Google. Teachers sign in the same way after opening the invite link from their school.</p><p class="mut err" id="er"></p><button class="btn f" onclick="signInUser()">Continue to sign in</button><p class="mut" style="margin-top:14px">Checking a child’s result? <a href="#portal">Open the result checker</a>.</p></div></div>`;
   R.otp = () => `<div class="auth"><div class="main">${crumb('#login', 'Back to sign in')}<h1>Phone codes are not used here</h1><p class="mut">GOV signs you in with email or Google. No code was sent to your phone.</p><a class="btn f" href="#login">Continue to sign in</a></div></div>`;
 
-  R.landing = () => {
-    const inn = S.sess, go_ = inn ? (inn === 'teacher' ? 'tdash' : 'dashboard') : 'login', cta = inn ? 'Open your dashboard' : 'Register your school';
-    setTimeout(liveStats, 0);
-    const list = (a) => `<ul>${a.map((t) => `<li>${I('check', 15)}<span>${t}</span></li>`).join('')}</ul>`;
-    return `<section class="hero3"><div><h1>One trusted home for your school and every student result.</h1><p class="lead">Publish your school website, keep class registers, guide teachers through grading, and give families a clear, printable term report.</p><div class="hc"><a class="btn" href="#${go_}">${cta}</a><a class="btn o" href="#portal">Check a student result</a></div><ul class="trust2">${[['shield', 'Manually verified schools'], ['fp', 'Signed by the school'], ['check', 'QR-checkable reports']].map((t) => `<li>${I(t[0], 15)}${t[1]}</li>`).join('')}</ul></div>`
-      + `<div class="hero-art">${ART.school()}<div class="journey" role="img" aria-label="Every class moves through four stops: scoring, submitted, signed, published."><div class="jh"><i></i><div style="flex:1"><b></b><span></span></div></div><div class="jstage"><div class="rail">${STAGES.map((x) => `<span class="rs">${x}</span>`).join('')}</div></div><div class="seal">SIGNED<br>BY THE<br>SCHOOL</div><p class="jcap">Every class follows the same four stops. Parents see a result only once it is published.</p></div></div></section>`
-      + `<div class="live-stats" id="live-stats" hidden></div>`
-      + `<div class="banner"><span>Parent? Check your child’s result.</span><a class="btn s" href="#portal">Check student result</a></div>`
-      + `<section class="sec"><h2>Built for three people</h2><p class="lede">One workflow, with a clear job for each person.</p><div class="roles">`
-      + `<div><div class="art">${ART.owner()}</div><div class="tx"><h3>School owners</h3><p>Set up once, then stay in control.</p>${list(['Verify your school and register a signature', 'Invite teachers and assign classes', 'Review, sign and publish each class'])}</div></div>`
-      + `<div><div class="art">${ART.teacher()}</div><div class="tx"><h3>Teachers</h3><p>Only the work that is yours.</p>${list(['Join from your school’s invite link', 'Register students and enter scores', 'Submit to the owner when done'])}</div></div>`
-      + `<div><div class="art">${ART.parent()}</div><div class="tx"><h3>Parents</h3><p>A result is one tap away.</p>${list(['Use the phone number the school registered', 'Open the published report card', 'Print it or check its QR code'])}</div></div></div></section>`
-      + `<section class="sec" id="s-feat"><h2>A connected front office for your school</h2><p class="lede">Everything between enrolment and a signed report card.</p><div class="feat2">${FT.map((f) => `<div><i>${I(f[0], 18)}</i><div><b>${f[1]}</b><p>${f[2]}</p></div></div>`).join('')}</div></section>`
-      + `<section class="sec" id="s-how"><div class="how"><div><h2>How it works</h2><p class="lede">Four steps from setup to a report parents can trust.</p><ol class="flow">${[['Create your school profile and public website.', 'Add your details, logo and a few photos.'], ['Register every student with a parent or guardian contact.', 'The contact is what lets a parent check a result.'], ['Invite class teachers to enter scores and comments.', 'They work in their own class, under your school.'], ['Review, publish and print term report cards.', 'Families get a clear, signed, QR-checkable report.']].map((x, i) => `<li><i>${i + 1}</i><div><b>${x[0]}</b><p>${x[1]}</p></div></li>`).join('')}</ol></div><div class="art">${ART.card()}</div></div></section>`
-      + `<section class="sec" id="s-price"><h2>Pricing</h2><div class="price"><div><b>Free</b><span>For schools: classes, teachers and results</span></div><div><b>Optional PIN</b><span>Legacy PIN fees are optional and not required for parent-verified lookup</span></div></div></section>`
-      + `<section class="sec faq" id="s-faq"><h2>Questions</h2>${[['Who can join?', 'Schools register as owners. Teachers can only join through an invite link from their school.'], ['How do parents see results?', 'Through the school portal, using the registered parent phone, student name, class, term and academic session.'], ['Do I need CAC to start?', 'No. You can set up and draft right away, then verify to sign and publish results.'], ['How does someone check a document?', 'They scan its QR code, which opens the live GOV verification page.']].map((q) => `<details><summary>${q[0]}</summary><p>${q[1]}</p></details>`).join('')}</section>`
-      + `<section class="cta2"><div><h2>Ready to make your school’s results official?</h2><p>Join free in minutes.</p></div><a class="btn" href="#${go_}">${cta}</a></section><p class="mut">© 2026 GOV · govhub.ng · <a href="#privacy">Privacy</a> · <a href="#terms">Terms</a></p>`;
-  };
-  // Real numbers only: the count of published, verified schools from the public directory. Hidden when there is nothing to show.
-  async function liveStats() {
-    const el = g('live-stats'); if (!el) return;
-    try {
-      const r = await window.GOVApi('/public/schools'), n = (r.schools || []).length; if (!n || !g('live-stats')) return;
-      const cities = new Set((r.schools || []).map((s) => String(s.city || '').trim().toLowerCase()).filter(Boolean)).size;
-      el.innerHTML = `<div><b>${n}</b><span>${n === 1 ? 'school' : 'schools'} on GOV</span></div>${cities ? `<div><b>${cities}</b><span>${cities === 1 ? 'city' : 'cities'}</span></div>` : ''}`; el.hidden = false; counters('landing');
-    } catch { /* offline: leave the strip hidden */ }
-  }
-
   // Result design preview uses the school's own first class. With none yet, say so rather than inventing a student.
   R.rdesign = () => {
     const cur = S.u.rt || 'Classic', c = S.classes.find((x) => x.stu.length && x.subs.length);
@@ -256,10 +226,10 @@
   const ROUTES = { bursar: 'plain', classes: 'none', klass: 'none', pupil: 'none', templates: 'none', enquiries: 'none', platform: 'none', team: 'none', alerts: 'none', account: 'none', admin: 'none', webed: 'panels', rdesign: 'none', crm: 'none', feecrm: 'none', analytics: 'none', brand: 'panels', profile: 'panels', tnotifs: 'none', privacy: 'panels', terms: 'panels', pins: 'panels', help: 'plain', verify: 'plain', map: 'plain', portal: 'plain', student: 'plain', 'school-result': 'plain', business: 'card', kyc: 'card', signature: 'card', welcome: 'card', join: 'card' };
   const routeName = () => { let r = location.hash.slice(1) || 'landing'; if (r.startsWith('join-')) r = 'join'; if (r.startsWith('verify-')) r = 'verify'; return r; };
   const STEP_LABELS = ['Account', 'School', 'Verify', 'Signature', 'Done'];
-  const PASS = '.ph2,.pn,.queue,.kstrip,.tcls,.stepper,.steps,.auth,.hero3,.empty,.tabs,.cls,.cpage,.cols,.sec,.cta2,.live-stats,.hero-art';
+  const PASS = '.ph2,.pn,.queue,.kstrip,.tcls,.stepper,.steps,.auth,.empty,.tabs,.cls,.cpage,.cols';
 
   function header(app, route) {
-    if (app.querySelector(':scope>.ph2') || route === 'landing') return;
+    if (app.querySelector(':scope>.ph2')) return;
     const kids = [...app.children]; let h1 = kids.find((n) => n.tagName === 'H1'), sub = null, back = null;
     const lh = kids.find((n) => n.classList.contains('lookup-heading'));
     if (lh) { h1 = lh.querySelector('h1'); sub = lh.querySelector('p'); }

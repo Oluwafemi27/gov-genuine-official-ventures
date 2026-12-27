@@ -28,9 +28,9 @@ GOV app:
 | `/landing/` | This marketing site. |
 
 The app has to keep the origin root, because public school pages are shared as
-`origin/?school=<id>#student` and those links are already in parents' hands. So
-the landing site is published under `/landing/`, and a signed-out visitor on
-`/` or `#landing` is redirected there by the app.
+`origin/?school=<id>#student` and those links are already in parents' hands. The
+marketing site is published under `/landing/`; signed-out visitors on `/` or
+`#landing` are redirected there by the app. There is no duplicate app homepage.
 
 Vite runs with a **relative base**, so the same build works at a domain root
 and under a sub-path. Assets are resolved through `src/lib/paths.ts` — never

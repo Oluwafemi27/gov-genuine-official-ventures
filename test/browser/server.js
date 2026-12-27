@@ -1,6 +1,7 @@
 // Test server: the real service + in-memory DB, plus switches to simulate a cold API.
 const http = require('http'), fs = require('fs'), path = require('path');
 const ROOT = process.env.ROOT || path.resolve(__dirname, '../..');
+const APP = path.join(ROOT, 'frontend', 'app');
 const { createService } = require(path.join(ROOT, 'api/service'));
 const env = { DATA_SECRET: 'd'.repeat(40), ENTRA_OWNER_USER_IDS: 'boss' };
 const blobs = { uploadUrl: async (n) => ({ uploadUrl: `/upload/${n}`, name: n, publicUrl: `/upload/${n}` }), finalize: async () => {}, getPrefixBytes: async () => 0, getSize: async () => 1, remove: async () => {}, readUrl: async (n) => `/upload/${n}` };
@@ -27,7 +28,8 @@ http.createServer(async (req, res) => {
     if (out.error) console.error(out.error);
     return json(out.status, out.body);
   }
-  const file = path.join(ROOT, url.pathname === '/' ? 'index.html' : url.pathname);
-  if (!/(index\.html|gov-[a-z]+\.js|vendor[\\/].+\.js)$/.test(file) || !fs.existsSync(file)) return res.writeHead(404).end();
-  res.writeHead(200, { 'content-type': file.endsWith('.html') ? 'text/html; charset=utf-8' : 'text/javascript' }).end(fs.readFileSync(file));
+  const file = path.resolve(APP, url.pathname.replace(/^\/+/, '') || 'index.html');
+  if (!file.startsWith(APP + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) return res.writeHead(404).end();
+  const contentType = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' }[path.extname(file)] || 'application/octet-stream';
+  res.writeHead(200, { 'content-type': contentType }).end(fs.readFileSync(file));
 }).listen(4180, '127.0.0.1', () => console.log('up'));

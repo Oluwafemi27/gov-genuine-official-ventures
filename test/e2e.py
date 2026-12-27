@@ -1,4 +1,5 @@
-# Browser journeys against the real service with an in-memory database. Run: python3 test/e2e.py
+# Browser journeys against the real service with an in-memory database. Build the marketing site first.
+# Run: cd frontend/landing && npm run build && cd ../.. && python3 test/e2e.py
 import subprocess, time, json, os
 from playwright.sync_api import sync_playwright
 srv = subprocess.Popen(['node', 'test/dev-server.js']); time.sleep(1)
@@ -9,7 +10,7 @@ def page(b, user):
     ctx = b.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True)
     ctx.route('**/fonts.*/**', lambda r: r.abort())
     ctx.route('**/gov-config.js', lambda r: r.fulfill(body="window.GOV_CONFIG={apiBase:'/api'}", content_type='text/javascript'))
-    ctx.route('**/gov-frontend.js', lambda r: r.fulfill(body=open('gov-frontend.js').read() + AUTH, content_type='text/javascript'))
+    ctx.route('**/gov-frontend.js', lambda r: r.fulfill(body=open('frontend/app/gov-frontend.js').read() + AUTH, content_type='text/javascript'))
     if user: ctx.add_init_script(f"try{{localStorage.u='{user}'}}catch(e){{}}")
     p = ctx.new_page(); p.on('pageerror', lambda e: errors.append(str(e))); p.on('console', lambda m: m.type=='error' and print(user, m.text[:600])); return p
 def wait(p, ms=1300): p.wait_for_timeout(ms)
@@ -32,6 +33,9 @@ try:
         canonical = public_site.locator('link[rel=canonical]').get_attribute('href')
         assert canonical.endswith('/?school=grace-school'), f'public page canonical URL is not host-safe: {canonical}'
         print('0b Azure-safe public website link:', True)
+        marketing = page(b, None); open_(marketing, '#landing')
+        assert marketing.url.endswith('/landing/') and 'School records your parents can verify' in marketing.locator('h1').inner_text(), 'signed-out app entry did not open the marketing site'
+        print('0b1 signed-out app entry opens the marketing site:', True)
         owner.fill('#doc-title-transcript', 'Amina Bello Transcript'); owner.fill('#doc-student-transcript', 'Amina Bello'); owner.fill('#doc-ref-transcript', 'TR-2026-001')
         owner.set_input_files('#doc-file-transcript', {'name': 'amina-transcript.pdf', 'mimeType': 'application/pdf', 'buffer': b'%PDF-1.7 sample'})
         wait(owner, 1200)
@@ -77,7 +81,7 @@ try:
         print('8 parent lookup:', anyone.locator('#transcriptResult .qrv svg').count() == 1)
         open_(anyone, '?school=grace-school#sch-admissions'); anyone.fill('#eq_n', 'Mr Ade'); anyone.fill('#eq_p', '08031112222'); anyone.click('text=Send enquiry'); wait(anyone)
         open_(owner, '#admin'); wait(owner); print('9 enquiry reaches owner:', 'Mr Ade' in owner.inner_text('#app'))
-        for h in ['#privacy', '#terms', '#help', '#landing', '#verify-bad']: open_(anyone, h)
+        for h in ['#privacy', '#terms', '#help', '#verify-bad']: open_(anyone, h)
         print('errors:', errors); b.close()
 finally:
     srv.kill()

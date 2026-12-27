@@ -19,7 +19,7 @@ def page(b, user):
     ctx = b.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True)
     ctx.route('**/fonts.*/**', lambda r: r.abort())
     ctx.route('**/gov-config.js', lambda r: r.fulfill(body="window.GOV_CONFIG={apiBase:'/api'}", content_type='text/javascript'))
-    ctx.route('**/gov-frontend.js', lambda r: r.fulfill(body=open('gov-frontend.js').read() + AUTH, content_type='text/javascript'))
+    ctx.route('**/gov-frontend.js', lambda r: r.fulfill(body=open('frontend/app/gov-frontend.js').read() + AUTH, content_type='text/javascript'))
     if user: ctx.add_init_script(f"try{{localStorage.u='{user}'}}catch(e){{}}")
     p = ctx.new_page(); p.on('pageerror', lambda e: errors.append(str(e))); return p
 def open_(p, h, ms=1500): p.goto('about:blank'); p.goto(BASE + h); p.wait_for_timeout(ms)

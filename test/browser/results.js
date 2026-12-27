@@ -30,7 +30,7 @@ const SUBS = ['English Language', 'Mathematics', 'Basic Science', 'Basic Technol
     const c = await browser.newContext({ viewport: { width: 390, height: 844 }, acceptDownloads: true });
     await c.route('**/fonts.*/**', (r) => r.abort());
     await c.route('**/gov-config.js', (r) => r.fulfill({ body: "window.GOV_CONFIG={apiBase:'/api'}", contentType: 'text/javascript' }));
-    await c.route('**/gov-frontend.js', (r) => r.fulfill({ body: fs.readFileSync(ROOT + '/gov-frontend.js', 'utf8') + AUTH, contentType: 'text/javascript' }));
+    await c.route('**/gov-frontend.js', (r) => r.fulfill({ body: fs.readFileSync(ROOT + '/frontend/app/gov-frontend.js', 'utf8') + AUTH, contentType: 'text/javascript' }));
     if (user) await c.addInitScript((u) => { localStorage.u = u; }, user);
     const p = await c.newPage(); p.setDefaultTimeout(15000); p.on('pageerror', (e) => errors.push(e.message));
     await p.goto(B + hash); await p.waitForTimeout(1500); return p;

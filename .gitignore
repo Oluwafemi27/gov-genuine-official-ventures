@@ -10,5 +10,6 @@ local.settings.json
 coverage/
 dist/
 build/
+frontend/app/gov-role-theme.js
 .vscode/
 .idea/
