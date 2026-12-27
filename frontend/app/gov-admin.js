@@ -189,7 +189,7 @@
   R.platform = () => {
     if (!S.isOwner) return PH('GOV review') + `<section class="pn">${empty('lock', 'For GOV staff only', 'This page reviews verification applications across every school on the platform.', `<a class="btn o" href="#admin">Back to owner admin</a>`)}</section>`;
     setTimeout(loadPlatform, 0);
-    return PH('GOV review', { sub: 'Verification applications and every school on the platform.' }) + (S.u && S.u.biz ? adminNav('platform') : '')
+    return PH('GOV review', { sub: 'Verification applications and every school on the platform.' })
       + `<div id="platBox"><section class="pn"><p class="mut">Loading…</p></section></div>`;
   };
   async function loadPlatform() {
