@@ -6,24 +6,21 @@ GOV is a school-management and verified-result platform for Nigerian schools. Sc
 
 | Path | What it is |
 | --- | --- |
-| `index.html` | The GOV app shell — UI, routing and boot logic in one file. |
-| `gov-design.css` | The design layer. `scripts/inline-design.js` inlines it into `index.html` so the deployed site ships no separate stylesheet. |
-| `gov-features.js` | Start-up, session handling and the feature routes. |
-| `gov-frontend.js` | The API client and the sign-in wrapper. |
-| `gov-cbt.js`, `gov-crm.js`, `gov-bursar.js`, `gov-admin.js`, `gov-templates.js`, `gov-ui.js` | Feature modules. |
+| `frontend/app/` | The GOV application shell, browser scripts, design source, and browser vendor assets. |
+| `frontend/landing/` | The public marketing site — a separate React + TypeScript app. |
 | `api/` | Azure Functions API — auth, school documents, payments. |
 | `ocr-service/` | OCR service for result sheets. |
 | `infra/` | Bicep templates for the Azure resources. |
 | `test/` | The test suite. |
-| `vendor/` | Third-party browser assets (MSAL, QR code) and the self-hosted webfonts in `vendor/fonts`. |
-| `landing/` | **The public marketing site** — a separate React + TypeScript app. |
+| `scripts/` | Build and deployment helper scripts. |
+| Repository root | Azure Functions host/configuration files and shared Node.js package manifest. |
 
 ## The landing site
 
-`landing/` is the public marketing site for GOV. It is a Vite + React + TypeScript app with its own `package.json`, so it does not touch the app build or its tests.
+`frontend/landing/` is the public marketing site for GOV. It is a Vite + React + TypeScript app with its own `package.json`, so it does not touch the app build or its tests.
 
 ```bash
-cd landing
+cd frontend/landing
 npm install
 npm run dev        # http://127.0.0.1:5173
 npm run build      # type-check + palette guard + production bundle
@@ -43,7 +40,7 @@ Each role owns exactly one shade from the GOV palette, assigned in palette order
 | Parent / Guardian | Crimson Red | `#B92E3A` |
 | Visitor | Forest Shadow | `#123D32` |
 
-Golden Olive `#A5A34A` and Deep Jungle `#092B25` are the site-chrome colours. The rule is enforced, not just documented: `landing/src/lib/palette.ts` keeps the order behind a compile-time uniqueness check, and `npm run check:palette` fails the build if a role shade is hardcoded anywhere outside that module. See `landing/README.md` for the full notes.
+Golden Olive `#A5A34A` and Deep Jungle `#092B25` are the site-chrome colours. The rule is enforced, not just documented: `frontend/landing/src/lib/palette.ts` keeps the order behind a compile-time uniqueness check, and `npm run check:palette` fails the build if a role shade is hardcoded anywhere outside that module. See `frontend/landing/README.md` for the full notes.
 
 ## Production architecture
 
@@ -80,7 +77,7 @@ npm test
 func start
 ```
 
-Set the public Entra client ID and authority in `gov-config.js` for authenticated browser testing. Keep `local.settings.json` private. Provision Azure resources with `infra/main.bicep`, then configure the remaining secrets listed in `DEPLOYMENT.md`.
+Set the public Entra client ID and authority in `frontend/app/gov-config.js` for authenticated browser testing. Keep `local.settings.json` private. Provision Azure resources with `infra/main.bicep`, then configure the remaining secrets listed in `DEPLOYMENT.md`.
 
 The repository intentionally starts with an empty production data store. No prototype browser data is migrated.
 
@@ -95,10 +92,10 @@ Work lands on a branch and goes through a pull request; `main` is the branch tha
 
 ## Editing the design
 
-`gov-design.css` is the source of truth for the app's design layer. After changing it, run:
+`frontend/app/gov-design.css` is the source of truth for the app's design layer. After changing it, run:
 
 ```bash
 node scripts/inline-design.js
 ```
 
-That writes the stylesheet into the `<style id="gov-design">` block in `index.html`, which is what actually ships.
+That writes the stylesheet into the `<style id="gov-design">` block in `frontend/app/index.html`, which is what actually ships.

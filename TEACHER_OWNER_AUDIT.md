@@ -15,7 +15,7 @@ The audit found implementation defects that broke that lifecycle in real use: mu
 - **Owner:** `#dashboard`, `#classes`, `#klass`, `#team`, `#alerts`, `#admin`, `#profile`, `#account`.
 - **Teacher:** `#tdash`, `#klass`, `#tnotifs` (added), `#profile`.
 - **Shared result process:** class register and student profile, subject/score entry, teacher submission, owner return with feedback, owner approval/signature, publish/unpublish, parent result portal, and QR verification.
-- **Integration layers:** `index.html` (single-page views/actions), `gov-features.js` (server hydration, writes, refresh), `api/service.js` (authorization and business rules), and `test/service.test.js` (service regression coverage).
+- **Integration layers:** `frontend/app/index.html` (single-page views/actions), `frontend/app/gov-features.js` (server hydration, writes, refresh), `api/service.js` (authorization and business rules), and `test/service.test.js` (service regression coverage).
 
 ## Changes made
 

@@ -20,7 +20,7 @@ The script runs a what-if, applies `infra/main.bicep`, creates a GitHub OIDC ide
 `APP_ORIGIN` must be the exact origin the browser uses (Front Door host `https://<endpoint>.azurefd.net` until a custom domain is attached). Comma-separate several origins.
 
 ## 3. Deploy the code
-Push to `main`. The workflow runs tests, deploys the Function App, builds the site (`gov-config.js` is generated from repo variables), uploads it to `$web`, purges the Front Door cache and smoke-tests `/api/health` and `/api/public/schools`.
+Push to `main`. The workflow runs tests, deploys the Function App, builds the site (`frontend/app/gov-config.js` is generated from repo variables), uploads it to `$web`, purges the Front Door cache and smoke-tests `/api/health` and `/api/public/schools`.
 
 ## 4. Post-deploy checklist
 1. Firebase console > Authentication > Authorized domains: add the Front Door host and your custom domain.
@@ -46,7 +46,7 @@ Scanned question papers and photos need the OpenOCR container in `ocr-service/` 
 - `PRIVACY_PROCESS.md` and the DPIA are drafts and need legal review before launch.
 
 ## Reference: sign-in troubleshooting
-1. `FIREBASE_PROJECT_ID` (Function App) must equal `firebase.projectId` in `gov-config.js`.
+1. `FIREBASE_PROJECT_ID` (Function App) must equal `firebase.projectId` in the generated `frontend/app/gov-config.js`.
 2. `APP_ORIGIN` must exactly match the site origin (no path, trailing slash ignored).
 3. Firebase Authorized domains must list every serving domain.
 4. Google sign-in does not work in WhatsApp/Facebook/Instagram in-app browsers; email and password do.
