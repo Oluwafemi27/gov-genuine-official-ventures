@@ -252,7 +252,7 @@ function StudentPortal() {
 
 export function ProductTour() {
   return (
-    <section id="product" className="on-dark relative overflow-hidden bg-jungle py-24 sm:py-32">
+    <section id="product" className="on-dark relative overflow-hidden bg-jungle py-14 sm:py-24 lg:py-32">
       <div
         className="pointer-events-none absolute -left-32 top-1/3 h-[30rem] w-[30rem] rounded-full opacity-[0.14] blur-[110px]"
         style={{ background: `radial-gradient(circle, ${PALETTE.turquoise}, transparent 70%)` }}

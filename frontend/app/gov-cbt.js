@@ -170,7 +170,7 @@
     pdfOut('<p class="mut">' + (preview ? 'Reading the file…' : 'Creating the test…') + '</p>');
     try {
       const x = await post('/cbt/import', await pdfBody(preview));
-      const skipped = (x.skipped || []).map((k) => '<p class="mut">Question ' + h(k.num) + ' skipped: ' + h(k.reason) + '</p>').join('');
+      const skipped = (x.notes || []).map(warn).join('') + (x.skipped || []).map((k) => '<p class="mut">Question ' + h(k.num) + ' not imported: ' + h(k.reason) + (k.text ? '<br>' + h(k.text) : '') + (k.answer ? '<br>Answer key: ' + h(k.answer) : '') + '</p>').join('');
       if (preview) {
         pdfOut('<p><b>' + x.questions.length + ' questions found</b> · ' + x.totalMarks + ' marks</p>' + (x.problems || []).map(warn).join('') + skipped
           + x.questions.map((q) => '<div class="mut" style="margin:8px 0"><b>' + q.num + '. ' + h(q.text) + '</b><br>' + q.options.map((o, i) => (i === q.answer ? '✓ ' : '') + LETTERS[i] + '. ' + h(o)).join(' · ') + '</div>').join('')

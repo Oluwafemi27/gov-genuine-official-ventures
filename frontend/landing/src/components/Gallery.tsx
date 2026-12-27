@@ -13,7 +13,7 @@ export function Gallery() {
   ] as const;
 
   return (
-    <section id="gallery" className="bg-white py-24 sm:py-32">
+    <section id="gallery" className="bg-white py-14 sm:py-24 lg:py-32">
       <div className="mx-auto max-w-shell px-5 sm:px-8">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-2xl">

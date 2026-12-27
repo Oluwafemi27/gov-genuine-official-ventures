@@ -6,6 +6,6 @@ window.GOV_CONFIG = {
     projectId: 'gov-ng-6912',
     appId: '1:215281520117:web:eec8f1ab3f4b77ae0f64bc'
   },
-  supportWhatsApp: '',
+  supportWhatsApp: '2347030991845',
   diditEnabled: false   // e.g. 2348012345678
 };
