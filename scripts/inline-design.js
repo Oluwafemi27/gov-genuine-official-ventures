@@ -10,3 +10,7 @@ if (!re.test(html)) throw new Error('style#gov-design block not found in index.h
 html = html.replace(re, (_, a, b) => `${a}\n${css}\n${b}`);
 fs.writeFileSync(file, html);
 console.log('gov-design.css inlined into index.html (' + css.length + ' bytes)');
+
+// The portal styles ship inside the page too.
+const portal = fs.readFileSync(path.join(app, 'gov-portal.css'), 'utf8');
+fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(/(<style id="gov-portal">)[\s\S]*?(<\/style>)/, (_, a, b) => `${a}\n${portal}${b}`));

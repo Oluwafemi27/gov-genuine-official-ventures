@@ -447,6 +447,7 @@ async function loadAdmin() {
   const q = $('enquiries');
   if (q) try { const x = await api('/enquiries'); q.innerHTML = x.enquiries.map(e => `<div class="row"><div><b>${esc(e.name)}</b> · <a href="tel:${esc(e.phone)}">${esc(e.phone)}</a><div class="mut">${esc(e.level)} ${esc(e.message)}</div></div><span class="mut">${esc(e.createdAt.slice(0, 10))}</span></div>`).join('') || "<p class='mut'>No enquiries yet.</p>"; } catch (e) { q.innerHTML = `<p class="mut">${msg(e)}</p>`; }
   const el = $('adminOverview'); if (!el || !S.isOwner) return;
+  el.innerHTML = '<p><a class="btn o" href="#platform">Open platform admin</a></p>'; return;
   try {
     const [v, all] = [await api('/platform/verifications'), await api('/platform/overview')];
     const link = (u, t) => u ? `<a class="btn o s" target="_blank" rel="noopener" href="${esc(u)}">${t}</a>` : '';
@@ -562,6 +563,7 @@ const stExpired = () => { stStore(null); stProfile = null; stLogin('Your session
 function stShow() {
   const box = $('stBox'); if (!box || !stProfile) return;
   setTimeout(stFees, 0); setTimeout(stAfterPayment, 0);
+  if (window.GOVPortalShow) return window.GOVPortalShow(box, stProfile, stSaved());
   const p = stProfile, s = p.student, sch = p.school, res = p.results || [], last = res[0];
   const courses = (p.courses && p.courses.subjects) || [];
   const pos = (n) => { const m = n % 100, t = n % 10; return n + (m >= 11 && m <= 13 ? 'th' : t === 1 ? 'st' : t === 2 ? 'nd' : t === 3 ? 'rd' : 'th'); };
