@@ -5,7 +5,8 @@
   "description": "GOV school management and verified result portal",
   "scripts": {
     "start": "func start",
-    "test": "node --check api/index.js && node --check frontend/app/gov-frontend.js && node --check frontend/app/gov-features.js && node --check frontend/app/gov-ui.js && node --check frontend/app/gov-admin.js && node --check frontend/app/gov-cbt.js && node --check frontend/app/gov-templates.js && node --check frontend/app/gov-bursar.js && node --check frontend/app/gov-crm.js && node test/check-html.js && node --test test/*.test.js",
+    "build:app-theme": "esbuild frontend/app/role-theme.ts --bundle --format=iife --platform=browser --target=es2020 --outfile=frontend/app/gov-role-theme.js",
+    "test": "npm run build:app-theme && node --check api/index.js && node --check frontend/app/gov-role-theme.js && node --check frontend/app/gov-frontend.js && node --check frontend/app/gov-features.js && node --check frontend/app/gov-ui.js && node --check frontend/app/gov-admin.js && node --check frontend/app/gov-cbt.js && node --check frontend/app/gov-templates.js && node --check frontend/app/gov-bursar.js && node --check frontend/app/gov-crm.js && node test/check-html.js && node --test test/*.test.js",
     "deploy": "func azure functionapp publish ${AZURE_FUNCTION_APP_NAME}"
   },
   "engines": {
@@ -21,6 +22,7 @@
   },
   "main": "api/index.js",
   "devDependencies": {
+    "esbuild": "^0.28.2",
     "playwright": "^1.66.1"
   }
 }

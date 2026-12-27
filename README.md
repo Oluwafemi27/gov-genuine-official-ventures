@@ -7,6 +7,7 @@ GOV is a school-management and verified-result platform for Nigerian schools. Sc
 | Path | What it is |
 | --- | --- |
 | `frontend/app/` | The GOV application shell, browser scripts, design source, and browser vendor assets. |
+| `frontend/app/role-theme.ts` | TypeScript role-theme controller. It uses the landing site's typed palette and builds a small browser bundle for the app. |
 | `frontend/landing/` | The public marketing site — a separate React + TypeScript app. |
 | `api/` | Azure Functions API — auth, school documents, payments. |
 | `ocr-service/` | OCR service for result sheets. |
@@ -58,7 +59,7 @@ Both are published to the same Azure Storage static website, and the app keeps t
 | `/landing/` | The public marketing site. |
 | `/?school=<school-id>` | A school's public website. |
 
-The app has to own the root because public school pages are shared as `origin/?school=<id>#student`; moving them would break links already sent to parents. So the landing site is published under `/landing/`, and a signed-out visitor landing on `/` or `#landing` is redirected there — but only once the app has confirmed the page is published, so a failed site upload falls back to the app's own landing view rather than an empty page. Signed-in people and every shared link type stay in the app.
+The app has to own the root because public school pages are shared as `origin/?school=<id>#student`; moving them would break links already sent to parents. The marketing site is published under `/landing/`, and signed-out visitors at `/` or `#landing` are sent there. The app has no separate landing page; signed-in people and shared school links stay in the app.
 
 The landing site is built with a relative base, so the same artefact works at a domain root and under `/landing/`. It links back into the app for sign-in and sign-up; set `VITE_GOV_APP_URL` if the app is hosted on another origin.
 

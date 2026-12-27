@@ -46,7 +46,7 @@ export function Footer() {
                 Log in
               </a>
               <a
-                href={appLink('join')}
+                href={appLink('login')}
                 className="font-semibold text-white/70 transition-colors hover:text-white"
               >
                 Join free

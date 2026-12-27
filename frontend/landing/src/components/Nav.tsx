@@ -193,7 +193,7 @@ export function Nav({ onOpenContact }: NavProps) {
               Log in
             </a>
             <a
-              href={appLink('join')}
+              href={appLink('login')}
               onClick={() => setOpen(false)}
               className="text-sm font-semibold text-white/70 transition-colors hover:text-white"
             >

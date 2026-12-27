@@ -1,9 +1,8 @@
 /**
  * Path helpers.
  *
- * The landing site is published twice from one build: at a domain root and
- * under a sub-path (`/landing/`) on the Azure static site. Every asset and
- * cross-link therefore has to be resolved relative to the page, never
+ * The marketing site is published under `/landing/` on the Azure static site.
+ * Every asset and cross-link is resolved relative to the page, never
  * hard-coded to an absolute path.
  */
 

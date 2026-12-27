@@ -147,7 +147,16 @@ const problems = [];
   const missingSite = await page(null, '?school=missing-school#site');
   ok('missing or unpublished school is unavailable after the fetch completes', /isn’t available yet/.test(await missingSite.innerText('#app')));
   await missingSite.context().close();
-  for (const where of ['?school=ui-school#site', '?school=ui-school#sch-about', '?school=ui-school#sch-academics', '?school=ui-school#sch-admissions', '?school=ui-school#sch-life', '?school=ui-school#sch-news', '?school=ui-school#sch-contact', '?school=ui-school#portal', '#landing', '#map']) {
+  const marketing = await page(null, '#landing', { wait: 2000 });
+  ok('signed-out app entry opens the marketing site', marketing.url().startsWith(B + 'landing/') && /School records your parents can verify/.test(await marketing.locator('h1').innerText()));
+  const joinFree = marketing.getByRole('link', { name: 'Join free' }).first();
+  ok('Join free opens sign-in instead of the invite-only route', await joinFree.getAttribute('href') === '/#login');
+  await joinFree.click(); await marketing.waitForURL('**/#login');
+  ok('marketing signup link opens the app sign-in page', /Sign in to GOV/.test(await marketing.innerText('#app')));
+  await marketing.getByRole('link', { name: 'Back' }).click(); await marketing.waitForURL('**/landing/');
+  ok('app sign-in returns to the marketing site', marketing.url().startsWith(B + 'landing/'));
+  await marketing.context().close();
+  for (const where of ['?school=ui-school#site', '?school=ui-school#sch-about', '?school=ui-school#sch-academics', '?school=ui-school#sch-admissions', '?school=ui-school#sch-life', '?school=ui-school#sch-news', '?school=ui-school#sch-contact', '?school=ui-school#portal', '#map']) {
     const before = problems.length, q = await page(null, where);
     ok('public ' + where, problems.length === before && (await q.innerText('#app')).length > 50, problems.slice(before).join(' | ')); await q.context().close();
   }

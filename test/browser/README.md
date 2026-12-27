@@ -8,6 +8,7 @@ Restart the server between runs: it keeps its database in memory.
 
 CBT, result downloads and public pages (uses `test/dev-server.js`; restart it between runs):
 
+    cd frontend/landing && npm run build && cd ../..
     node test/dev-server.js &
     NO_SANDBOX=1 node test/browser/cbt.js
 
