@@ -1,5 +1,5 @@
 import { PALETTE } from '@/lib/palette';
-import { asset } from '@/lib/paths';
+import { appLink, asset } from '@/lib/paths';
 
 interface HeroProps {
   readonly onOpenContact: () => void;
@@ -112,7 +112,7 @@ export function Hero({ onOpenContact }: HeroProps) {
               </svg>
             </button>
             <a
-              href="#workflow"
+              href={appLink('portal')}
               className="inline-flex items-center justify-center gap-2 rounded-full border border-white/20 px-7 py-4 text-sm font-semibold text-white/85 transition-all duration-300 hover:border-white/40 hover:bg-white/5"
             >
               See how a result is published

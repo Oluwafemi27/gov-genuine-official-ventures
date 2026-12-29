@@ -1,3 +1,4 @@
+import { appLink } from '@/lib/paths';
 ﻿import type { RoleId } from '@/lib/palette';
 import { asset } from '@/lib/paths';
 
@@ -63,6 +64,7 @@ export const NAV_LINKS: readonly NavLink[] = [
   { label: 'Workflow', href: '#workflow' },
   { label: 'Product', href: '#product' },
   { label: 'Contact', href: '#contact' },
+  { label: 'Check student result', href: appLink('portal') },
 ];
 
 export interface GalleryItem {

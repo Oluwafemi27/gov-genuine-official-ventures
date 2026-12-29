@@ -83,7 +83,7 @@ export function Nav({ onOpenContact }: NavProps) {
             <Wordmark />
           </a>
 
-          <ul className="hidden items-center gap-8 lg:flex">
+          <ul className="hidden items-center gap-5 xl:gap-8 lg:flex">
             {NAV_LINKS.map((link) => (
               <li key={link.href}>
                 <a
