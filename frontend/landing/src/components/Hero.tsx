@@ -1,5 +1,5 @@
 import { PALETTE } from '@/lib/palette';
-import { asset } from '@/lib/paths';
+import { appLink, asset } from '@/lib/paths';
 
 interface HeroProps {
   readonly onOpenContact: () => void;
