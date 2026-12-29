@@ -6,24 +6,22 @@ GOV is a school-management and verified-result platform for Nigerian schools. Sc
 
 | Path | What it is |
 | --- | --- |
-| `index.html` | The GOV app shell — UI, routing and boot logic in one file. |
-| `gov-design.css` | The design layer. `scripts/inline-design.js` inlines it into `index.html` so the deployed site ships no separate stylesheet. |
-| `gov-features.js` | Start-up, session handling and the feature routes. |
-| `gov-frontend.js` | The API client and the sign-in wrapper. |
-| `gov-cbt.js`, `gov-crm.js`, `gov-bursar.js`, `gov-admin.js`, `gov-templates.js`, `gov-ui.js` | Feature modules. |
+| `frontend/app/` | The GOV application shell, browser scripts, design source, and browser vendor assets. |
+| `frontend/app/role-theme.ts` | TypeScript role-theme controller. It uses the landing site's typed palette and builds a small browser bundle for the app. |
+| `frontend/landing/` | The public marketing site — a separate React + TypeScript app. |
 | `api/` | Azure Functions API — auth, school documents, payments. |
 | `ocr-service/` | OCR service for result sheets. |
 | `infra/` | Bicep templates for the Azure resources. |
 | `test/` | The test suite. |
-| `vendor/` | Third-party browser assets (MSAL, QR code) and the self-hosted webfonts in `vendor/fonts`. |
-| `landing/` | **The public marketing site** — a separate React + TypeScript app. |
+| `scripts/` | Build and deployment helper scripts. |
+| Repository root | Azure Functions host/configuration files and shared Node.js package manifest. |
 
 ## The landing site
 
-`landing/` is the public marketing site for GOV. It is a Vite + React + TypeScript app with its own `package.json`, so it does not touch the app build or its tests.
+`frontend/landing/` is the public marketing site for GOV. It is a Vite + React + TypeScript app with its own `package.json`, so it does not touch the app build or its tests.
 
 ```bash
-cd landing
+cd frontend/landing
 npm install
 npm run dev        # http://127.0.0.1:5173
 npm run build      # type-check + palette guard + production bundle
@@ -43,7 +41,7 @@ Each role owns exactly one shade from the GOV palette, assigned in palette order
 | Parent / Guardian | Crimson Red | `#B92E3A` |
 | Visitor | Forest Shadow | `#123D32` |
 
-Golden Olive `#A5A34A` and Deep Jungle `#092B25` are the site-chrome colours. The rule is enforced, not just documented: `landing/src/lib/palette.ts` keeps the order behind a compile-time uniqueness check, and `npm run check:palette` fails the build if a role shade is hardcoded anywhere outside that module. See `landing/README.md` for the full notes.
+Golden Olive `#A5A34A` and Deep Jungle `#092B25` are the site-chrome colours. The rule is enforced, not just documented: `frontend/landing/src/lib/palette.ts` keeps the order behind a compile-time uniqueness check, and `npm run check:palette` fails the build if a role shade is hardcoded anywhere outside that module. See `frontend/landing/README.md` for the full notes.
 
 ## Production architecture
 
@@ -61,7 +59,7 @@ Both are published to the same Azure Storage static website, and the app keeps t
 | `/landing/` | The public marketing site. |
 | `/?school=<school-id>` | A school's public website. |
 
-The app has to own the root because public school pages are shared as `origin/?school=<id>#student`; moving them would break links already sent to parents. So the landing site is published under `/landing/`, and a signed-out visitor landing on `/` or `#landing` is redirected there — but only once the app has confirmed the page is published, so a failed site upload falls back to the app's own landing view rather than an empty page. Signed-in people and every shared link type stay in the app.
+The app has to own the root because public school pages are shared as `origin/?school=<id>#student`; moving them would break links already sent to parents. The marketing site is published under `/landing/`, and signed-out visitors at `/` or `#landing` are sent there. The app has no separate landing page; signed-in people and shared school links stay in the app.
 
 The landing site is built with a relative base, so the same artefact works at a domain root and under `/landing/`. It links back into the app for sign-in and sign-up; set `VITE_GOV_APP_URL` if the app is hosted on another origin.
 
@@ -80,7 +78,7 @@ npm test
 func start
 ```
 
-Set the public Entra client ID and authority in `gov-config.js` for authenticated browser testing. Keep `local.settings.json` private. Provision Azure resources with `infra/main.bicep`, then configure the remaining secrets listed in `DEPLOYMENT.md`.
+Set the public Entra client ID and authority in `frontend/app/gov-config.js` for authenticated browser testing. Keep `local.settings.json` private. Provision Azure resources with `infra/main.bicep`, then configure the remaining secrets listed in `DEPLOYMENT.md`.
 
 The repository intentionally starts with an empty production data store. No prototype browser data is migrated.
 
@@ -95,10 +93,10 @@ Work lands on a branch and goes through a pull request; `main` is the branch tha
 
 ## Editing the design
 
-`gov-design.css` is the source of truth for the app's design layer. After changing it, run:
+`frontend/app/gov-design.css` is the source of truth for the app's design layer. After changing it, run:
 
 ```bash
 node scripts/inline-design.js
 ```
 
-That writes the stylesheet into the `<style id="gov-design">` block in `index.html`, which is what actually ships.
+That writes the stylesheet into the `<style id="gov-design">` block in `frontend/app/index.html`, which is what actually ships.

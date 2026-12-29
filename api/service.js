@@ -302,7 +302,21 @@ function createService({ db, env, sms, blobs, didit, seo, pdfText, ocr, psFetch:
   });
   add('GET', 'platform/overview', 'user', async ({ user }) => {
     needPlatform(user);
-    return { schools: (await db.find({ type: 'school' })).map((r) => ({ id: r.id, school: r.state.u.biz, classes: (r.state.classes || []).length, status: statusOf(r), updatedAt: r.updatedAt })) };
+    const schools = (await db.find({ type: 'school' })).map((r) => {
+      const classes = r.state.classes || [];
+      return { id: r.id, school: r.state.u?.biz || '', classes: classes.length, students: classes.reduce((n, c) => n + (c.stu || []).length, 0), staff: (r.state.team || []).length, status: statusOf(r), updatedAt: r.updatedAt };
+    });
+    const sum = (key) => schools.reduce((n, x) => n + x[key], 0);
+    const totals = { schools: schools.length, students: sum('students'), staff: sum('staff'), classes: sum('classes'), verified: schools.filter((x) => x.status === 'approved').length };
+    totals.users = totals.schools + totals.staff + totals.students;
+    const states = (await db.find({ type: 'school' })).map((r) => r.state);
+    totals.parents = new Set(states.flatMap((st) => (st.classes || []).flatMap((c) => Object.values(c.parent || {})))).size;
+    totals.publishedClasses = states.reduce((n, st) => n + (st.classes || []).filter((c) => c.pub).length, 0);
+    totals.cbtTests = (await db.find({ type: 'cbt_exam' })).length;
+    totals.pending = schools.filter((x) => x.status === 'pending').length;
+    const from = lagosDay(29);
+    totals.views30 = (await db.find({ type: 'visit' })).filter((d) => d.day >= from).reduce((n, d) => n + d.views, 0);
+    return { schools, totals };
   });
 
   /* ---------- visits to public pages ----------
@@ -445,6 +459,43 @@ function createService({ db, env, sms, blobs, didit, seo, pdfText, ocr, psFetch:
     if (!matches.length) fail(401, 'Your session has ended. Please sign in again.', 'expired');
     return { r, who: d, matches };
   };
+  const aboutId = (who) => `about_${who.sid}_${mac(`about|${who.sid}|${who.student}|${who.phone}`).slice(0, 24)}`;
+  const ABOUT = { about: 500, hobbies: 200, favourite: 200, achievements: 200, phone: 20, email: 100, address: 200, guardian: 100, state: 80, dob: 10 };
+  const aboutOf = async (who) => { const d = await db.get(aboutId(who)); return Object.fromEntries(Object.keys(ABOUT).map((k) => [k, d?.[k] || ''])); };
+  add('POST', 'public/student/about', 'none', async ({ body, ip }) => {
+    const { who, matches } = await studentSession(body, ip), text = (v, n) => String(v || '').trim().slice(0, n);
+    await db.upsert({ id: aboutId(who), type: 'about', schoolId: who.sid, name: matches[0].s, className: matches[0].c.n, ...Object.fromEntries(Object.entries(ABOUT).map(([k, n]) => [k, text(body[k], n)])) });
+    return { about: await aboutOf(who) };
+  });
+  const myPhotos = async (who) => (await db.find({ type: 'photo', schoolId: who.sid })).filter((x) => x.owner === aboutId(who)).map(({ id, data, status }) => ({ id, data, status }));
+  add('POST', 'public/student/photos', 'none', async ({ body, ip }) => ({ photos: await myPhotos((await studentSession(body, ip)).who) }));
+  add('POST', 'public/student/photo', 'none', async ({ body, ip }) => {
+    const { who, matches } = await studentSession(body, ip), data = String(body.data || '');
+    if (data.length > 200000 || !/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(data)) fail(400, 'Choose a smaller JPEG photo.');
+    if ((await myPhotos(who)).length >= 6) fail(400, 'You can keep up to 6 photos. Remove one first.');
+    await db.upsert({ id: `photo_${crypto.randomUUID()}`, type: 'photo', schoolId: who.sid, owner: aboutId(who), name: matches[0].s, className: matches[0].c.n, data, status: 'pending' });
+    return { photos: await myPhotos(who) };
+  });
+  add('POST', 'public/student/photo-remove', 'none', async ({ body, ip }) => {
+    const { who } = await studentSession(body, ip);
+    if ((await myPhotos(who)).some((x) => x.id === body.id)) await db.remove(body.id);
+    return { photos: await myPhotos(who) };
+  });
+  const reviewItems = async (user) => {
+    const ctx = await cbtTeacher(user), classes = ctx.record.state.classes || [];
+    const mine = (x) => ctx.owner || classes.some((c) => c.n === x.className && c.t === ctx.teacherIndex);
+    const list = async (type) => (await db.find({ type, schoolId: ctx.record.id })).filter(mine);
+    return { photos: await list('photo'), abouts: (await list('about')).filter((x) => Object.keys(ABOUT).some((k) => x[k])) };
+  };
+  add('GET', 'review', 'user', async ({ user }) => reviewItems(user));
+  add('POST', 'review', 'user', async ({ user, body }) => {
+    const items = await reviewItems(user), kind = body.kind === 'photo' ? 'photos' : 'abouts', item = items[kind].find((x) => x.id === body.id);
+    if (!item) fail(404, 'That item is not in your review list.');
+    if (body.action === 'remove') await db.remove(item.id);
+    else if (body.action === 'approve' && kind === 'photos') await db.upsert({ ...item, status: 'approved' });
+    else fail(400, 'Unknown action');
+    return reviewItems(user);
+  });
   add('POST', 'public/student/login', 'none', async ({ body, ip }) => {
     const sid = safeId(body.schoolId);
     if (!sid || pub.norm(body.student).length < 3 || phone10(body.phone).length < 10) fail(400, 'Enter the student’s full name and the parent phone number.');
@@ -453,10 +504,12 @@ function createService({ db, env, sms, blobs, didit, seo, pdfText, ocr, psFetch:
     const matches = r ? pub.studentMatches(r.state, body) : [];
     if (!matches.length) fail(404, STUDENT_NOMATCH);
     const profile = pub.studentProfile(r.state, matches); profile.school.kyc = KYC[statusOf(r)];
+    profile.about = await aboutOf({ sid, student: pub.norm(body.student), phone: phone10(body.phone) });
     return { token: studentToken(sid, body.student, body.phone), profile };
   });
   add('POST', 'public/student/profile', 'none', async ({ body, ip }) => {
-    const { r, matches } = await studentSession(body, ip), profile = pub.studentProfile(r.state, matches); profile.school.kyc = KYC[statusOf(r)];
+    const { r, who, matches } = await studentSession(body, ip), profile = pub.studentProfile(r.state, matches); profile.school.kyc = KYC[statusOf(r)];
+    profile.about = await aboutOf(who);
     return { profile };
   });
   add('POST', 'public/student/report', 'none', async ({ body, ip }) => {

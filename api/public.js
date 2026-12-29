@@ -78,7 +78,7 @@ function studentProfile(state, matches) {
   return clean({
     school: pick(u, REPORT_FIELDS),
     student: { name: now.s, className: c.n, term: termOf(c, u), session: sessOf(c, u), admissionNo: at('adm') || '', age: at('age') || '', sex: at('sex') || '', classTeacher: teacher, guardianPhone: maskPhone((c.parent || {})[k]), height: at('height') || '', weight: at('weight') || '', enrolled: now.where === 'current', currentPublished: !!c.pub },
-    courses: { className: c.n, term: termOf(c, u), session: sessOf(c, u), subjects: (c.subs || []).slice(), classTeacher: teacher },
+    courses: { className: c.n, term: termOf(c, u), session: sessOf(c, u), subjects: (c.subs || []).slice(), classTeacher: teacher, timetable: c.timetable || '', notices: u.notices || '' },
     results,
   });
 }

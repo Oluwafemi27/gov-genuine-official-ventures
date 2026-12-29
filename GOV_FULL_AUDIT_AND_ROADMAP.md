@@ -12,7 +12,7 @@ The public API returns published school material and single-student reports rath
 
 ### Location capture now works in the KYC screen
 
-The KYC page had a button calling a nonexistent JavaScript function. I added `window.captureLocation` in `gov-features.js`. The function requests a fix only after the user taps the button. It handles insecure pages, missing browser support, denied permission, unavailable location, timeouts and inaccurate readings. It asks for a high-accuracy fix, disables cached positions, requires accuracy of 300 metres or better, and saves the browser-reported timestamp with the coordinates.
+The KYC page had a button calling a nonexistent JavaScript function. I added `window.captureLocation` in `frontend/app/gov-features.js`. The function requests a fix only after the user taps the button. It handles insecure pages, missing browser support, denied permission, unavailable location, timeouts and inaccurate readings. It asks for a high-accuracy fix, disables cached positions, requires accuracy of 300 metres or better, and saves the browser-reported timestamp with the coordinates.
 
 The API independently rejects out-of-range coordinates, accuracy worse than 300 metres, evidence older than 10 minutes, timestamps more than two minutes in the future, and submissions without a school address or city. This is evidence for a person to compare against the school address. It is not cryptographic proof of physical presence; a reviewer must still inspect the pin and documents.
 
