@@ -31,7 +31,7 @@ try:
         public_site = page(b, None); open_(public_site, '?school=grace-school#site')
         assert 'Grace School' in public_site.inner_text('#app'), 'query-based public school link did not render the school'
         canonical = public_site.locator('link[rel=canonical]').get_attribute('href')
-        assert canonical.endswith('/?school=grace-school'), f'public page canonical URL is not host-safe: {canonical}'
+        assert canonical.endswith('grace-school.privateschools.tech/'), f'public page canonical URL is not host-safe: {canonical}'
         print('0b Azure-safe public website link:', True)
         marketing = page(b, None); open_(marketing, '#landing')
         assert marketing.url.endswith('/landing/') and 'School records your parents can verify' in marketing.locator('h1').inner_text(), 'signed-out app entry did not open the marketing site'
