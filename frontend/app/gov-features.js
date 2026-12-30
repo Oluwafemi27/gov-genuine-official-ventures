@@ -284,7 +284,7 @@ async function afterSignIn(navigate) {
 // The one start-up path. It runs once per page load and never reloads the page.
 hydrateFromBackend = async function () {
   if (booted || booting || bootFailed) return; booting = true;
-  const publicId = new URLSearchParams(location.search).get('school') || location.pathname.match(/\/school\/([a-z0-9-]+)/i)?.[1];
+const _hp=location.hostname.split('.');const publicSlug=_hp.length>2&&!['www','api','admin','app'].includes(_hp[0])?_hp[0]:null;const _q=new URLSearchParams(location.search).get('school');const _pp=location.pathname.match(/\/school\/([a-z0-9-]+)/i)?.[1];const publicId=_q||_pp||publicSlug;const publicParam=_q||_pp?'schoolId':'slug';
   let session = null;
   try {
     try { session = await window.GOVAuth.start(); } catch (e) { console.warn('Sign-in is unavailable', e); }
@@ -292,7 +292,7 @@ hydrateFromBackend = async function () {
     if (session && !publicId) { if (!(await afterSignIn(/^#?(landing|login)?$/.test(location.hash)))) bootFailed = true; }
     else if (publicId) {
       window.GOV_PUBLIC_SITE_STATUS = 'loading';
-      const r = await api('/public/school?schoolId=' + encodeURIComponent(publicId)); otpOn = r.otp;
+      const r = await api('/public/school?'+publicParam+'=' + encodeURIComponent(publicId)); otpOn = r.otp;
       if (r.state) { S = { ...fresh(), ...r.state, sess: null, as: null }; if (!location.hash) location.hash = 'site'; else draw(); updatePublicMeta(); }
       window.GOV_PUBLIC_SITE_STATUS = r.state ? 'loaded' : 'unavailable';
       draw();

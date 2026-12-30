@@ -4,6 +4,7 @@ const clean = (v) => typeof v === 'string' ? v.replace(/</g, '‹').replace(/>/g
   : Array.isArray(v) ? v.map(clean)
   : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([k]) => k !== '__proto__').map(([k, x]) => [clean(k), clean(x)]))
   : v;
+const slugify = (s) => String(s || '').toLowerCase().replace(/&/g,' and ').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,40);
 const norm = (s) => String(s || '').trim().replace(/\s+/g, ' ').toLowerCase();
 const phoneKey = (s) => { const d = String(s || '').replace(/\D/g, ''); return d.length >= 10 ? d.slice(-10) : ''; };
 const SITE_FIELDS = ['schoolId', 'biz', 'city', 'addr', 'mail', 'wa', 'tag', 'about', 'est', 'mission', 'vals', 'pmsg', 'prin', 'fac', 'adm', 'ann', 'hours', 'ig', 'fb', 'staff', 'spic', 'req', 'fees', 'ev', 'news', 'gal', 'logo', 'cover', 'tpl', 'rt', 'rfee', 'term', 'sess', 'nxt', 'kyc', 'sitePublished', 'indexable', 'testimonials', 'transcripts'];
@@ -84,4 +85,4 @@ function studentProfile(state, matches) {
 }
 // The one published report for a class/term/session, only if it belongs to this student and guardian phone.
 const studentReportMatch = (state, who, q) => findStudent(state, { ...q, student: who.student }).find(({ c, k }) => c.pub && phoneKey((c.parent || {})[k]) === phoneKey(who.phone));
-module.exports = { studentMatches, studentProfile, studentReportMatch, maskPhone, SITE_FIELDS, signedSets, clean, norm, publicSite, directoryEntry, report, findStudent, lookupByPhone };
+module.exports = { slugify, studentMatches, studentProfile, studentReportMatch, maskPhone, SITE_FIELDS, signedSets, clean, norm, publicSite, directoryEntry, report, findStudent, lookupByPhone };
