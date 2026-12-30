@@ -7,11 +7,11 @@ const ld = (o) => JSON.stringify(o).replace(/</g, '\\u003c');
 const eligible = (r) => !!r && r.verification?.status === 'approved' && !!pub.publicSite(r.state || {}) && r.state?.u?.indexable !== false;
 // Coordinates are public only for eligible schools that have not opted out (mapOptOut).
 const coords = (r) => { const l = r?.verification?.loc; if (!l || r.state?.u?.mapOptOut === true || !eligible(r)) return null; return { lat: +Number(l.lat).toFixed(5), lng: +Number(l.lng).toFixed(5) }; };
-const mapEntry = (r) => { const g = coords(r); const u = r?.state?.u || {}; return g ? { id: r.id, name: pub.clean(u.biz || ''), city: pub.clean(u.city || ''), addr: pub.clean(u.addr || ''), ...g, url: `/?school=${encodeURIComponent(r.id)}#site` } : null; };
+const mapEntry = (r) => { const g = coords(r); const u = r?.state?.u || {}; return g ? { id: r.id, name: pub.clean(u.biz || ''), city: pub.clean(u.city || ''), addr: pub.clean(u.addr || ''), ...g, url: `https://${encodeURIComponent(r.id)}.privateschools.tech/#site` } : null; };
 const fingerprint = (r) => { if (!r) return ''; const u = r.state?.u || {}; return crypto.createHash('sha1').update(JSON.stringify([pub.SITE_FIELDS.map((k) => u[k]), (r.state?.classes || []).map((c) => [c.n, c.pub ? 1 : 0]), r.verification?.status, r.verification?.loc, u.indexable, u.mapOptOut])).digest('hex'); };
 const absolutize = (html) => html.replace(/\b(src|href)="(?!#|\/|https?:|data:|mailto:|tel:|javascript:)([^"]+)"/gi, '$1="/$2"');
 function pageHtml({ template, origin, id, u, geo }) {
-  const url = `${origin}/?school=${encodeURIComponent(id)}`, title = `${u.biz} | Official School Website`, desc = String(u.about || u.tag || `Official website for ${u.biz}`).slice(0, 160);
+  const url = `https://${encodeURIComponent(id)}.privateschools.tech/`, title = `${u.biz} | Official School Website`, desc = String(u.about || u.tag || `Official website for ${u.biz}`).slice(0, 160);
   const logo = /^https?:/.test(u.logo || '') ? u.logo : '';
   const same = [u.ig, u.fb].filter((x) => /^https?:/.test(x || ''));
   const schema = { '@context': 'https://schema.org', '@type': 'School', name: u.biz, url, description: desc, logo: logo || undefined, telephone: u.wa || undefined, sameAs: same.length ? same : undefined,
@@ -23,7 +23,7 @@ function pageHtml({ template, origin, id, u, geo }) {
   html = /<\/head>/i.test(html) ? html.replace(/<\/head>/i, `${head}</head>`) : head + html;
   return /<body[^>]*>/i.test(html) ? html.replace(/<body[^>]*>/i, (m) => m + body) : html + body;
 }
-const sitemapXml = (origin, rows) => `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n<url><loc>${esc(origin)}/</loc></url>\n${rows.map((r) => `<url><loc>${esc(origin)}/?school=${encodeURIComponent(r.id)}</loc><lastmod>${esc(String(r.updatedAt || '').slice(0, 10))}</lastmod></url>`).join('\n')}\n</urlset>\n`;
+const sitemapXml = (origin, rows) => `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n<url><loc>${esc(origin)}/</loc></url>\n${rows.map((r) => `<url><loc>https://${encodeURIComponent(r.id)}.privateschools.tech/</loc><lastmod>${esc(String(r.updatedAt || '').slice(0, 10))}</lastmod></url>`).join('\n')}\n</urlset>\n`;
 const robotsTxt = (origin) => `User-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: ${origin}/sitemap.xml\n`;
 function createSeo({ db, site, origin }) {
   const base = String(origin || '').replace(/\/$/, ''), file = (id) => `school/${id}/index.html`;
