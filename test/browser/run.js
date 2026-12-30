@@ -72,10 +72,28 @@ async function signInViaDialog(p, email = 'ada@school.ng') {
     u = await mine(call); const t = await text(p);
     ok('H edit after the school changed elsewhere: saved, no "changed on another device" error', u.mission === 'Our mission text' && !/another device|Not saved/.test(t), JSON.stringify({ m: u.mission }) + t.slice(0, 120));
     await p.evaluate("typeof closeS==='function'&&closeS()"); await p.fill('#wad', 'Admission open'); await p.click('button:has-text("Save website")'); await sleep(1500);
-    u = await mine(call); ok('I Save website button still works', u.adm === 'Admission open'); 
+    u = await mine(call); ok('I Save website button still works', u.adm === 'Admission open', `saved=${JSON.stringify(u.adm)}`);
     await p.evaluate("typeof closeS==='function'&&closeS()"); await p.fill('#wan', 'Term starts Monday'); await p.evaluate("location.hash='dashboard'"); await sleep(1500);
     u = await mine(call); ok('J typing then leaving the page quickly keeps the text', u.ann === 'Term starts Monday', u.ann);
     ok('K no page errors in editor', p.errors.length === 0, p.errors.join('|')); await p.context().close(); }
+  // Password recovery uses Firebase Auth's reset-email flow from the sign-in dialog.
+  { const p = await newPage(browser); await p.goto(BASE + '#login'); await sleep(400);
+    await p.evaluate('void signInUser()'); await p.waitForSelector('input[type=email]');
+    await p.fill('input[type=email]', 'reset@example.com'); await p.click('text=Forgot password?');
+    await p.waitForFunction(() => /Password reset email sent/.test(document.body.innerText));
+    ok('Password reset button sends a reset email to the entered address', await p.evaluate(() => window.__resetEmail) === 'reset@example.com');
+    await p.context().close(); }
+  // Reading owner notifications clears both the badge and the count embedded in the drawer label.
+  { await ctl({ me503: 0, me401: 0, meAlways503: false }); const uid = 'uid-n1xcom', { call } = await seed(uid);
+    let me = await call('GET', 'me'); me.state.notifs = [{ t: 'Student added', d: '2026-12-30 12:00', r: 0 }];
+    await call('PUT', 'state', { state: me.state, baseVersion: me.version });
+    const p = await newPage(browser, 'n1@x.com'); await p.goto(BASE + '#dashboard');
+    await p.waitForSelector('#gBell .g-n'); await p.evaluate("location.hash='#alerts'");
+    await p.waitForFunction(() => !document.querySelector('#gBell .g-n') && ![...document.querySelectorAll('#side a')].some(a => /Notifications \\(1\\)/.test(a.textContent)));
+    await p.waitForTimeout(800);
+    me = await call('GET', 'me');
+    ok('Reading alerts clears badge and persisted unread state', !me.state.notifs.some(n => !n.r));
+    await p.context().close(); }
   { const uid = 'uid-w2xcom', { call } = await seed(uid); const p = await openEditor('w2');
     await p.fill('#wb', 'First'); await sleep(2000); await call('POST', 'invites', { name: 'Zed Ola' });
     // a full-record save (non-website change) after the school moved on should still hit the old stale path and recover without losing website text

@@ -6,8 +6,8 @@ const memoryDb = require('../api/memory-db');
 const env = { DATA_SECRET: 'x'.repeat(40), ENTRA_OWNER_USER_IDS: 'boss' };
 const blobs = { readUrl: async (n) => `https://files/${n}` };
 async function setup(extra = {}) {
-  const db = memoryDb(), sent = [], s = createService({ db, env: { ...env, ...(extra.env || {}) }, blobs, ...extra });
-  const call = async (user, method, route, body, query) => { const r = await s.handle(method, route, { user: user && { sub: user }, body, query }); return { status: r.status, ...r.body }; };
+  const db = memoryDb(), sent = [], s = createService({ db, env: { ...env, ...(extra.env || {}) }, blobs, email: async (message) => sent.push(message), ...extra });
+  const call = async (user, method, route, body, query) => { const r = await s.handle(method, route, { user: user && (typeof user === 'object' ? user : { sub: user }), body, query }); return { status: r.status, ...r.body }; };
   const state = { u: { biz: 'Grace School', city: 'Lagos', addr: '12 School Road, Lagos', sess: '2026/27', kyc: 'Verified' }, team: [], classes: [{ n: 'JSS 1', term: 'First Term', sess: '2026/27', subs: ['Maths'], stu: [], st: 'Awaiting scores', pub: 0 }] };
   const first = await call('owner', 'PUT', 'state', { state });
   return { db, sent, call, first, service: s };
@@ -94,6 +94,43 @@ test('teacher sees and edits only their class; invites are single use', async ()
   assert.strictEqual((await call('teach', 'PUT', 'state', { state: me.state })).status, 403);
   assert.strictEqual((await call('teach', 'PUT', 'teacher', { baseVersion: me.version, class: { n: 'SSS 3', stu: [] } })).status, 403);
   assert.ok(!JSON.stringify((await call('owner', 'GET', 'me')).state).includes('entraUserId'));
+});
+test('teacher login backfills a missing email from the verified token without replacing an existing email', async () => {
+  const { call, db } = await setup();
+  await join(call);
+  const before = (await call('owner', 'GET', 'me')).state.team[0];
+  assert.strictEqual(before.mail, undefined);
+  const owner = await call({ sub: 'owner', email: 'Owner@Example.com' }, 'GET', 'me');
+  assert.strictEqual(owner.state.u.pmail, 'owner@example.com');
+  const oldEmail = owner.state.u.pmail;
+  await call({ sub: 'owner', email: 'new-owner@example.com' }, 'GET', 'me');
+  assert.strictEqual((await db.get('grace-school')).state.u.pmail, oldEmail);
+  const first = await call({ sub: 'teach', email: 'Ada.Teacher@Example.com' }, 'GET', 'me');
+  assert.strictEqual(first.state.team[0].mail, 'ada.teacher@example.com');
+  assert.strictEqual(first.version, 6);
+  const school = await db.get('grace-school');
+  assert.strictEqual(school.state.team[0].mail, 'ada.teacher@example.com');
+  await call({ sub: 'teach', email: 'new-address@example.com' }, 'GET', 'me');
+  assert.strictEqual((await db.get('grace-school')).state.team[0].mail, 'ada.teacher@example.com');
+});
+test('invite acceptance sends welcome email and adding a student emails the other school account', async () => {
+  const { call, sent } = await setup();
+  await call({ sub: 'owner', email: 'owner@example.com' }, 'GET', 'me');
+  const invite = await call('owner', 'POST', 'invites', { name: 'Ada Obi' });
+  const teacher = { sub: 'teacher', email: 'ada@example.com' };
+  await call(teacher, 'POST', 'invites/accept', { schoolId: invite.schoolId, token: invite.token, name: 'Ada Obi', phone: '08030000000' });
+  assert.ok(sent.some((message) => message.to === 'ada@example.com' && message.subject.startsWith('Welcome to Grace School')));
+  assert.ok(sent.some((message) => message.to === 'owner@example.com' && message.subject === 'School update'));
+
+  const owner = await call('owner', 'GET', 'me');
+  owner.state.classes[0].t = 0;
+  await call('owner', 'PUT', 'state', { state: owner.state, baseVersion: owner.version });
+  const teacherMe = await call(teacher, 'GET', 'me'), klass = teacherMe.state.classes[0];
+  klass.stu = ['Amina Bello']; klass.parent = { 0: '08031234567' };
+  await call(teacher, 'PUT', 'teacher', { baseVersion: teacherMe.version, class: klass });
+  const studentUpdates = sent.filter((message) => message.subject === 'School update' && message.text.includes('student added'));
+  assert.strictEqual(studentUpdates.length, 1);
+  assert.strictEqual(studentUpdates[0].to, 'owner@example.com');
 });
 test('teacher saves are version-checked and cannot overwrite newer owner work', async () => {
   const { call } = await setup();

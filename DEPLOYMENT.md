@@ -1,6 +1,6 @@
 # GOV deployment runbook (Azure)
 
-Architecture: Azure Front Door (+WAF) -> static website on Blob Storage (frontend) and Azure Functions (`/api/*`), with Cosmos DB, Blob (`gov-assets` public, `gov-private` private), Application Insights. Auth is Firebase ID tokens verified in the API. Termii (SMS), Didit (KYC) and Sentry are optional integrations. Paystack is connected by each school itself (Fees page), so there is no platform-wide Paystack key.
+Architecture: Azure Front Door (+WAF) -> static website on Blob Storage (frontend) and Azure Functions (`/api/*`), with Cosmos DB, Blob (`gov-assets` public, `gov-private` private), Application Insights. Auth is Firebase ID tokens verified in the API. Termii (SMS), Resend (transactional email), Didit (KYC) and Sentry are optional integrations. Paystack is connected by each school itself (Fees page), so there is no platform-wide Paystack key.
 
 ## 1. Prerequisites
 - Azure subscription, `az` CLI (with Bicep), a GitHub repo containing this project.
@@ -11,7 +11,8 @@ Architecture: Azure Front Door (+WAF) -> static website on Blob Storage (fronten
 ```bash
 export RG=gov-rg LOCATION=westeurope FUNC=gov-api-6912 COSMOS=govcosmos6912 STORAGE=govstore6912
 export DATA_SECRET=<from step 1> FIREBASE_PROJECT_ID=gov-ng-6912 APP_ORIGIN=https://<site-host>
-export TERMII_API_KEY=... SENTRY_DSN=...    # whichever you use
+export TERMII_API_KEY=... RESEND_API_KEY=... RESEND_FROM_EMAIL='GOV <updates@your-domain>'
+export SENTRY_DSN=...    # whichever you use
 export GITHUB_REPO=<owner>/<repo>
 ./infra/deploy.sh
 ```
@@ -25,11 +26,12 @@ Push to `main`. The workflow runs tests, deploys the Function App, builds the si
 ## 4. Post-deploy checklist
 1. Firebase console > Authentication > Authorized domains: add the Front Door host and your custom domain.
 2. Paystack is per school: each school owner pastes their own secret key on the Fees page, then adds the webhook address shown there (`<api>/paystack/webhook/<school-id>`) in their Paystack dashboard. Remove any old `PAYSTACK_*` app settings.
-3. Didit (if used): configure the `DIDIT_WORKFLOW_ID` workflow to validate Nigerian NIN against NIMC and require a successful liveness check; the app only accepts approval when both results are present. Set `DIDIT_API_KEY`, `DIDIT_WORKFLOW_ID`, and `DIDIT_WEBHOOK_SECRET`, use webhook `https://<site-host>/api/webhooks/didit`, then set repository variable `DIDIT_ENABLED=true`. NIN and face capture happen in Didit; the app does not accept uploaded identity photos.
-4. Add the first owner/admin: put their Firebase uid in `ENTRA_OWNER_USER_IDS` (comma-separated) if you use the owner admin view.
-5. Custom domain: add it to the Front Door endpoint (CNAME + managed certificate), then update `APP_ORIGIN` and `SITE_ORIGIN` and redeploy.
-6. Optional lock-down: once the site and `API_BASE` go through Front Door (leave `API_BASE` unset so the site calls `/api`), redeploy with `restrictApiToFrontDoor=true` so the Function App cannot be hit directly, bypassing the WAF.
-7. Smoke test for real: sign up, create a school, upload a logo, publish, open `/?school=<id>#site`, connect a Paystack test key on the Fees page and make a test payment from the student portal.
+3. Email (optional): verify the sending domain in Resend, then configure `RESEND_API_KEY` and `RESEND_FROM_EMAIL`. The app emails a welcome when a teacher accepts an invite and “School update” messages for teacher joins, student additions, result submissions, and verification decisions. Messages go only to other members with an email on file.
+4. Didit (if used): configure the `DIDIT_WORKFLOW_ID` workflow to validate Nigerian NIN against NIMC and require a successful liveness check; the app only accepts approval when both results are present. Set `DIDIT_API_KEY`, `DIDIT_WORKFLOW_ID`, and `DIDIT_WEBHOOK_SECRET`, use webhook `https://<site-host>/api/webhooks/didit`, then set repository variable `DIDIT_ENABLED=true`. NIN and face capture happen in Didit; the app does not accept uploaded identity photos.
+5. Add the first owner/admin: put their Firebase uid in `ENTRA_OWNER_USER_IDS` (comma-separated) if you use the owner admin view.
+6. Custom domain: add it to the Front Door endpoint (CNAME + managed certificate), then update `APP_ORIGIN` and `SITE_ORIGIN` and redeploy.
+7. Optional lock-down: once the site and `API_BASE` go through Front Door (leave `API_BASE` unset so the site calls `/api`), redeploy with `restrictApiToFrontDoor=true` so the Function App cannot be hit directly, bypassing the WAF.
+8. Smoke test for real: sign up, create a school, upload a logo, publish, open `/?school=<id>#site`, connect a Paystack test key on the Fees page and make a test payment from the student portal.
 
 ## 4b. Optional: scan reading (OCR)
 Scanned question papers and photos need the OpenOCR container in `ocr-service/` (see `ocr-service/README.md`). After deploying it, set `OCR_ENDPOINT` and `OCR_KEY` on the Function App. Without it, only PDFs with selectable text can be imported.

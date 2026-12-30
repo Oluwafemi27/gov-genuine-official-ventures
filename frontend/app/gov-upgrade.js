@@ -132,6 +132,7 @@
       head.insertAdjacentHTML('afterbegin', src ? `<img class="g-logo" alt="School logo" src="${esc(src)}">` : `<span class="g-logo">${LOGO}</span>`);
     }
   };
+  addEventListener('gov:notifications', paint);
   let queued = false;
   new MutationObserver(() => {
     if (queued) return;

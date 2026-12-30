@@ -25,6 +25,9 @@ param dataSecret string
 @secure()
 param termiiApiKey string = ''
 param termiiSenderId string = 'GOV'
+@secure()
+param resendApiKey string = ''
+param resendFromEmail string = ''
 // Optional: origin used in sitemap/canonical URLs when it differs from the first appOrigin.
 param siteOrigin string = ''
 // Didit hosted NIN and face verification. The workflow must include Nigeria NIN validation and liveness.
@@ -193,6 +196,8 @@ resource functionApp 'Microsoft.Web/sites@2023-12-01' = {
         { name: 'DATA_SECRET', value: dataSecret }
         { name: 'TERMII_API_KEY', value: termiiApiKey }
         { name: 'TERMII_SENDER_ID', value: termiiSenderId }
+        { name: 'RESEND_API_KEY', value: resendApiKey }
+        { name: 'RESEND_FROM_EMAIL', value: resendFromEmail }
         { name: 'MAX_UPLOAD_BYTES', value: string(maxUploadBytes) }
         { name: 'MAX_STATE_BYTES', value: string(maxStateBytes) }
         { name: 'MAX_SCHOOL_STORAGE_BYTES', value: string(maxSchoolStorageBytes) }

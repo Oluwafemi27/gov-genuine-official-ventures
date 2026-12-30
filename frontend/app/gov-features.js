@@ -61,6 +61,11 @@ function apply(me) {
 }
 async function loadMe() { const me = await api('/me'); if (me.role) apply(me); else { S.isOwner = me.isOwner; } return me; }
 window.flushGovChanges = () => flush();
+window.markNotificationsRead = async function () {
+  if ((dirty || saving) && !await flush()) throw new Error('Your pending school changes could not be saved.');
+  const result = await post('/notifications/read', {});
+  ver = result.version;
+};
 let publishingSite = false, credentialsLoaded = false, credentialsLoading = false;
 window.toggleSitePublish = async function () {
   if (publishingSite) return;
@@ -171,7 +176,12 @@ async function flush() {
       let changed = false;
       if (patch) snap.rest = split().rest;
       if (!patch) r.state.classes.forEach((c, i) => { if (S.classes[i] && (S.classes[i].pub !== c.pub || S.classes[i].st !== c.st)) { S.classes[i].pub = c.pub; S.classes[i].st = c.st; changed = true; } });
-      if (!patch) takeSnap();
+      if (!patch) {
+        S.notifs = r.state.notifs || [];
+        S.log = r.state.log || [];
+        takeSnap();
+        window.dispatchEvent(new Event('gov:notifications'));
+      }
       if (changed) { draw(); alertT('Publishing and signing need GOV approval first. Open Owner admin to check your verification.'); }
     }
     return true;
