@@ -11,5 +11,6 @@ coverage/
 dist/
 build/
 frontend/app/gov-role-theme.js
+frontend/app/gov-design-system.js
 .vscode/
 .idea/

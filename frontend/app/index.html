@@ -1317,35 +1317,105 @@ body:not(.app) #app{padding-bottom:16px}
 .st-empty,.st-loading{text-align:center;color:var(--mut);padding:16px}
 @media (min-width:900px){.st-grid{grid-template-columns:minmax(0,2fr) minmax(0,1fr);align-items:start}}
 
+/* ============================================================
+   Design system layer
+   Written by the app design system (frontend/app/src/design-system.ts).
+   The role colour layer, the role banner, smooth buttons and the
+   white surfaces that sit on top of them.
+   ============================================================ */
+
+/* ---------- Role colour layer ----------
+   The page is washed with the shade of the role that is signed in. Each role
+   owns exactly one shade, so the layer can never show a borrowed colour. The
+   panels on top stay white, which is what keeps the wash readable. */
+body[data-role]{background-color:var(--bg)!important;background-image:var(--role-layer)!important;background-attachment:fixed!important;background-size:cover!important;background-repeat:no-repeat!important}
+@media(min-width:1000px){body.app[data-role] aside{background:linear-gradient(170deg,var(--role-deep) 0%,color-mix(in srgb,var(--role-action) 70%,var(--role-deep)) 100%)!important}}
+body[data-role] .greet{background:linear-gradient(120deg,var(--role-deep),var(--role-action))!important}
+body.app[data-role] .av{background:var(--role-action)!important}
+body.app[data-role] #topw .top.card{border-top:3px solid var(--role-base)}
+
+/* ---------- Role banner ----------
+   The one page that opens in each role: the role's own gradient, a portrait
+   that stands for the role, and the people around it. */
+.gb{position:relative;isolation:isolate;display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin:0 0 18px;padding:18px 20px;border-radius:var(--ds-radius-lg,18px);background:linear-gradient(135deg,var(--role-deep) 0%,var(--role-base) 100%);color:#fff;overflow:hidden;box-shadow:var(--ds-elevation-3,var(--sh2))}
+.gb::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(100deg,color-mix(in srgb,var(--role-deep) 92%,transparent) 0%,color-mix(in srgb,var(--role-deep) 52%,transparent) 48%,transparent 80%)}
+.gb-face{width:78px;height:78px;border-radius:50%;object-fit:cover;flex:none;border:3px solid rgba(255,255,255,.92);box-shadow:0 8px 22px rgba(9,43,37,.4)}
+.gb-text{min-width:0;flex:1 1 240px;display:grid;gap:4px}
+.gb-kicker{font:700 11px/1 "Public Sans",sans-serif;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.84)}
+.gb-title{font:650 23px/1.18 var(--serif);color:#fff;letter-spacing:-.012em}
+.gb-sub{font-size:13.5px;line-height:1.5;color:rgba(255,255,255,.88);max-width:54ch}
+.gb-people{display:flex;flex:none;padding-left:12px}
+.gb-people-img{width:38px;height:38px;border-radius:50%;object-fit:cover;border:2px solid rgba(255,255,255,.9);margin-left:-12px;box-shadow:0 4px 12px rgba(9,43,37,.35);background:var(--card)}
+.gb-people-img:first-child{margin-left:0}
+@media(max-width:560px){.gb{padding:15px 16px;gap:14px}.gb-title{font-size:19px}.gb-face{width:64px;height:64px}.gb-people{display:none}}
+
+/* ---------- Buttons ----------
+   Every button answers the pointer. The focus ring follows the role, so a
+   teacher gets Iridescent Green rather than the old brass default. */
+#app .btn:focus-visible,.sheet .btn:focus-visible,#govAuthStatus .btn:focus-visible{outline:2px solid var(--role-action,var(--gr));outline-offset:3px}
+#app .btn:not(.o):hover{transform:translateY(-1px);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 10px 22px -12px color-mix(in srgb,var(--role-action,var(--gr)) 70%,transparent)}
+#app .btn:not(.o):active{transform:translateY(1px) scale(.985);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 1px 2px rgba(15,61,46,.25)}
+#app .btn.o{transition:transform .16s var(--ds-motion-ease,var(--ease)),background .16s var(--ds-motion-ease,var(--ease)),border-color .16s var(--ds-motion-ease,var(--ease)),box-shadow .16s var(--ds-motion-ease,var(--ease))}
+#app .btn.o:hover{transform:translateY(-1px);box-shadow:var(--ds-elevation-1,var(--sh1))}
+/* The gold seal button on the owner queue keeps its own colour, and its own
+   legible foreground. */
+#app .queue .btn{background:var(--seal);color:#1c1503;box-shadow:none;justify-self:start}
+#app .queue .btn:hover{transform:translateY(-1px);box-shadow:0 8px 18px -10px rgba(199,154,43,.8)}
+
+/* ---------- Cards ----------
+   One surface pattern for the panels, with enough elevation to separate the
+   white card from the role wash behind it. */
+#app .pn{box-shadow:var(--ds-elevation-1,var(--sh1));border-color:color-mix(in srgb,var(--line) 88%,var(--role-base,var(--gr)))}
+#app .box{box-shadow:var(--ds-elevation-1,var(--sh1))}
+#app .stat{box-shadow:var(--ds-elevation-1,var(--sh1))}
+#app .qa a,#app .tpc,#app .cl{transition:transform .18s var(--ds-motion-ease,var(--ease)),box-shadow .18s var(--ds-motion-ease,var(--ease)),border-color .18s var(--ds-motion-ease,var(--ease))}
+#app .qa a:hover,#app .tpc:hover{transform:translateY(-2px);box-shadow:var(--ds-elevation-2,var(--sh2));border-color:color-mix(in srgb,var(--role-base,var(--gr)) 45%,var(--line))}
+
+/* ---------- Avatars ----------
+   Records keep their own uploaded picture, or their initials. Only the role
+   portrait is a photograph. */
+#app .avt{transition:transform .18s var(--ds-motion-ease,var(--ease)),box-shadow .18s var(--ds-motion-ease,var(--ease))}
+#app .avt:hover{transform:scale(1.04)}
+
 </style><style id="gov-portal">
-.sp{--l:#e6eaf3;max-width:780px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr);gap:14px;color:#0f1f4b;font-family:system-ui,sans-serif}
-.sp [hidden]{display:none}.sp h1,.sp h2,.sp h3{font-family:system-ui,sans-serif;color:#0f1f4b;margin:0}.sp h1{font-size:clamp(22px,6vw,34px)}.sp h2{font-size:clamp(19px,5vw,26px)}.sp h3{font-size:19px}.sp small{color:#5b6785}
-.st-shell:has(.sp-me) .st-header,body:has(.sp-me) .top{display:none}.st-shell:has(.sp-me){border:0;background:#f6f8fc}
-.sp-card,.sp-quick button{background:#fff;border:1px solid var(--l);border-radius:16px;padding:16px;box-shadow:0 4px 16px #1430700d;min-width:0}
+/* The student portal, in the GOV design system.
+   The portal belongs to the student role, so it takes the student shade
+   (Brilliant Turquoise) from the runtime role tokens rather than a colour of
+   its own. Surfaces stay white, the type matches the rest of the app, and the
+   buttons answer the pointer. */
+.sp{--l:color-mix(in srgb,var(--role-base,#36C6C5) 26%,#dfe7e3);--sp-soft:color-mix(in srgb,var(--role-base,#36C6C5) 9%,#fff);max-width:780px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr);gap:14px;color:var(--ink,#14201A);font-family:"Public Sans",system-ui,sans-serif}
+.sp [hidden]{display:none}.sp h1,.sp h2,.sp h3{font-family:var(--serif,"Fraunces",Georgia,serif);color:var(--ink,#14201A);margin:0}.sp h1{font-size:clamp(22px,6vw,34px)}.sp h2{font-size:clamp(19px,5vw,26px)}.sp h3{font-size:19px}.sp small{color:var(--mut,#5F6E66)}
+.st-shell:has(.sp-me) .st-header,body:has(.sp-me) .top{display:none}.st-shell:has(.sp-me){border:0;background:color-mix(in srgb,var(--role-base,#36C6C5) 7%,var(--bg,#F6F8F5))}
+.sp-card,.sp-quick button{background:#fff;border:1px solid var(--l);border-radius:16px;padding:16px;box-shadow:var(--ds-elevation-1,0 4px 16px rgba(15,61,46,.06));min-width:0}
 .sp-ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle;flex:none}
 .sp-top{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px;text-align:center}
-.sp button{font-family:inherit;cursor:pointer}.sp-round{width:44px;height:44px;border-radius:50%;border:1px solid var(--l);background:#fff;font-size:22px;color:#0f1f4b}
-.sp-btn{display:inline-flex;justify-content:center;align-items:center;gap:8px;background:#fff;color:#0f1f4b;border:1px solid #cdd6ea;border-radius:10px;padding:10px 14px;min-height:44px;font-weight:600;text-decoration:none}
+.sp button{font-family:inherit;cursor:pointer;transition:transform .16s var(--ds-motion-ease,cubic-bezier(.2,.7,.2,1)),background .16s var(--ds-motion-ease,cubic-bezier(.2,.7,.2,1)),border-color .16s var(--ds-motion-ease,cubic-bezier(.2,.7,.2,1)),box-shadow .16s var(--ds-motion-ease,cubic-bezier(.2,.7,.2,1))}
+.sp button:hover{transform:translateY(-1px)}
+.sp button:active{transform:translateY(1px) scale(.985)}
+.sp-round{width:44px;height:44px;border-radius:50%;border:1px solid var(--l);background:#fff;font-size:22px;color:var(--ink,#14201A)}
+.sp-btn{display:inline-flex;justify-content:center;align-items:center;gap:8px;background:#fff;color:var(--ink,#14201A);border:1px solid var(--l);border-radius:10px;padding:10px 14px;min-height:44px;font-weight:600;text-decoration:none}
+.sp-btn:hover{border-color:var(--role-action);box-shadow:var(--ds-elevation-1,0 4px 16px rgba(15,61,46,.06))}
 .sp-who{display:flex;gap:16px;align-items:center}.sp-who>div:last-child{min-width:0}.sp-who p{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0}
-.sp-photo{position:relative;flex:none;width:clamp(84px,24vw,140px);aspect-ratio:1;border:2px dashed #b8c4de;border-radius:50%;padding:6px;box-sizing:border-box}
-.sp-photo span{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;background:#e4e9f4;overflow:hidden;color:#9aa8c7}.sp-photo span .sp-ic{width:60%;height:60%}.sp-photo span img{width:100%;height:100%;object-fit:cover}
-.sp-photo label{position:absolute;right:0;bottom:4px;width:36px;height:36px;border-radius:50%;background:#1452d9;color:#fff;display:grid;place-items:center;cursor:pointer}
-.sp-chip{display:inline-flex;gap:6px;align-items:center;background:#f1f4fa;border:1px solid var(--l);border-radius:9px;padding:6px 10px;font-weight:600;font-size:14px}.sp-chip.on{background:#fff;border-color:#1452d9;color:#1452d9}
-.sp-meta{font-size:13px;color:#5b6785}.sp-meta span{display:inline-flex;gap:4px;align-items:center;margin-right:6px}
-.sp-actions{display:flex;gap:10px;margin:16px 0}.sp-actions>.sp-btn{flex:1}.sp details{position:relative}.sp summary{list-style:none;cursor:pointer;padding:12px;font-weight:700}.sp details div{position:absolute;right:0;background:#fff;border:1px solid var(--l);border-radius:10px;z-index:5;display:grid;min-width:170px}.sp details button{border:0;background:none;padding:12px;text-align:left}
-.sp-stats{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--l);padding-top:14px;text-align:center}.sp-stats div+div{border-left:1px solid var(--l)}.sp-stats span{display:block;font-size:clamp(11px,3vw,14px)}.sp-stats b{display:block;font-size:20px;margin-top:6px}.sp-stats em{font:400 12px system-ui;color:#5b6785}
-.sp-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}.sp-link{border:0;background:none;color:#1452d9;font-weight:600;min-height:40px}
-.sp-bio{background:#f3f5fa;border-radius:10px;padding:14px;min-height:44px;margin:0 0 12px;white-space:pre-wrap;overflow-wrap:anywhere}
-.sp-quote{width:100%;border:2px dashed #cdd6ea;border-radius:10px;background:#fbfcff;color:#5b6785;padding:10px}.sp-quote b{display:block;font-size:32px;line-height:1;color:#9aa8c7}
+.sp-photo{position:relative;flex:none;width:clamp(84px,24vw,140px);aspect-ratio:1;border:2px dashed color-mix(in srgb,var(--role-base,#36C6C5) 42%,var(--line,#DDE5DF));border-radius:50%;padding:6px;box-sizing:border-box}
+.sp-photo span{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;background:var(--grs,color-mix(in srgb,var(--role-base,#36C6C5) 10%,#fff));overflow:hidden;color:var(--mut,#5F6E66)}.sp-photo span .sp-ic{width:60%;height:60%}.sp-photo span img{width:100%;height:100%;object-fit:cover}
+.sp-photo label{position:absolute;right:0;bottom:4px;width:36px;height:36px;border-radius:50%;background:var(--role-action,#1f8f8e);color:#fff;display:grid;place-items:center;cursor:pointer;transition:transform .16s var(--ds-motion-ease,cubic-bezier(.2,.7,.2,1))}
+.sp-photo label:hover{transform:scale(1.06)}
+.sp-chip{display:inline-flex;gap:6px;align-items:center;background:var(--sp-soft);border:1px solid var(--l);border-radius:9px;padding:6px 10px;font-weight:600;font-size:14px}.sp-chip.on{background:#fff;border-color:var(--role-action);color:var(--role-action)}
+.sp-meta{font-size:13px;color:var(--mut,#5F6E66)}.sp-meta span{display:inline-flex;gap:4px;align-items:center;margin-right:6px}
+.sp-actions{display:flex;gap:10px;margin:16px 0}.sp-actions>.sp-btn{flex:1}.sp details{position:relative}.sp summary{list-style:none;cursor:pointer;padding:12px;font-weight:700}.sp details div{position:absolute;right:0;background:#fff;border:1px solid var(--l);border-radius:10px;z-index:5;display:grid;min-width:170px;box-shadow:var(--ds-elevation-2,0 10px 26px -14px rgba(15,61,46,.32))}.sp details button{border:0;background:none;padding:12px;text-align:left}
+.sp-stats{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--l);padding-top:14px;text-align:center}.sp-stats div+div{border-left:1px solid var(--l)}.sp-stats span{display:block;font-size:clamp(11px,3vw,14px)}.sp-stats b{display:block;font-size:20px;margin-top:6px}.sp-stats em{font:400 12px "Public Sans",system-ui;color:var(--mut,#5F6E66)}
+.sp-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}.sp-link{border:0;background:none;color:var(--role-action,#1f8f8e);font-weight:600;min-height:40px}
+.sp-bio{background:var(--sp-soft);border-radius:10px;padding:14px;min-height:44px;margin:0 0 12px;white-space:pre-wrap;overflow-wrap:anywhere}
+.sp-quote{width:100%;border:2px dashed var(--l);border-radius:10px;background:var(--sp-soft);color:var(--mut,#5F6E66);padding:10px}.sp-quote b{display:block;font-size:32px;line-height:1;color:var(--mut,#5F6E66)}
 .sp-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));column-gap:24px}
 .sp-info{display:grid;grid-template-columns:40px minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--l);font-size:14px}.sp-info b{overflow-wrap:anywhere;font-weight:500}
-.sp i{display:grid;place-items:center;width:40px;height:40px;border-radius:10px}.sp i.b{background:#dce9ff;color:#1452d9}.sp i.p{background:#ede2ff;color:#7a3fe0}.sp i.g{background:#dcf5e9;color:#0f9563}.sp i.o{background:#ffedd2;color:#e8870a}.sp i.r{background:#ffe0e8;color:#d6336c}.sp i.t{background:#d8f3f3;color:#0b8a8f}
-.sp-high{display:flex;gap:12px;align-items:center;border:1px dashed #cdd6ea;border-radius:10px;padding:8px;margin-bottom:8px}.sp-high span{flex:1;min-width:0;font-size:14px;overflow-wrap:anywhere}.sp-high span b{display:block;font-weight:400;color:#5b6785}.sp-high>button{border:0;border-radius:8px;background:#eef1f8;padding:10px;font-weight:600}
-.sp-gallery{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.sp-tile{position:relative;aspect-ratio:1;border:2px dashed #cdd6ea;border-radius:10px;background:#f3f5fa;display:grid;place-items:center;text-align:center;font-size:12px;color:#5b6785;overflow:hidden;cursor:pointer}.sp-tile img{width:100%;height:100%;object-fit:cover}.sp-tile button{position:absolute;top:2px;right:2px;border:0;border-radius:50%;width:28px;height:28px}.sp-gallery:not(.all) .sp-extra{display:none}
-.sp-quick{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.sp-quick button{display:grid;justify-items:center;gap:6px;padding:12px 4px;color:#0f1f4b;font-weight:600;font-size:13px}
+.sp i{display:grid;place-items:center;width:40px;height:40px;border-radius:10px}.sp i.b{background:var(--grs,color-mix(in srgb,var(--role-base,#36C6C5) 10%,#fff));color:var(--role-action,#1f8f8e)}.sp i.p{background:#ede2ff;color:#5b2eb8}.sp i.g{background:#dcf5e9;color:#0b7d54}.sp i.o{background:#ffedd2;color:#b96c05}.sp i.r{background:#ffe0e8;color:#b22a5b}.sp i.t{background:#d8f3f3;color:#08787c}
+.sp-high{display:flex;gap:12px;align-items:center;border:1px dashed var(--l);border-radius:10px;padding:8px;margin-bottom:8px}.sp-high span{flex:1;min-width:0;font-size:14px;overflow-wrap:anywhere}.sp-high span b{display:block;font-weight:400;color:var(--mut,#5F6E66)}.sp-high>button{border:0;border-radius:8px;background:var(--sp-soft);padding:10px;font-weight:600}
+.sp-gallery{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.sp-tile{position:relative;aspect-ratio:1;border:2px dashed var(--l);border-radius:10px;background:var(--sp-soft);display:grid;place-items:center;text-align:center;font-size:12px;color:var(--mut,#5F6E66);overflow:hidden;cursor:pointer}.sp-tile img{width:100%;height:100%;object-fit:cover}.sp-tile button{position:absolute;top:2px;right:2px;border:0;border-radius:50%;width:28px;height:28px}.sp-gallery:not(.all) .sp-extra{display:none}
+.sp-quick{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.sp-quick button{display:grid;justify-items:center;gap:6px;padding:12px 4px;color:var(--ink,#14201A);font-weight:600;font-size:13px}
 .sp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}.sp-grid b{display:block;font-size:26px}
 .sp-row{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;padding:12px 0;border-bottom:1px solid var(--l)}
-.sp dialog{width:min(440px,90vw);border:0;border-radius:16px;padding:20px}.sp label:has(input,textarea){display:block;font-weight:600}.sp dialog input,.sp dialog textarea,.sp>section textarea,.sp input[type=search],.sp .sp-card textarea{box-sizing:border-box;width:100%;border:1px solid #cdd6ea;border-radius:10px;padding:10px;font:15px system-ui;margin:4px 0 10px}
+.sp dialog{width:min(440px,90vw);border:0;border-radius:16px;padding:20px}.sp label:has(input,textarea){display:block;font-weight:600}.sp dialog input,.sp dialog textarea,.sp>section textarea,.sp input[type=search],.sp .sp-card textarea{box-sizing:border-box;width:100%;border:1px solid var(--l);border-radius:10px;padding:10px;font:15px "Public Sans",system-ui;margin:4px 0 10px}
 .sp-scroll{overflow-x:auto}.sp table{width:100%;border-collapse:collapse;text-align:left}.sp th,.sp td{padding:10px;border-bottom:1px solid var(--l);white-space:nowrap}
 .sp .sp-photo label{color:#fff;margin:0;padding:0}.sp .sp-photo label .sp-ic{stroke:#fff}
 .sp summary::after,.sp summary::before{content:none!important}.sp summary::-webkit-details-marker{display:none}.sp details{border:0;background:none;margin:0;padding:0}
@@ -1353,7 +1423,7 @@ body:not(.app) #app{padding-bottom:16px}
 .sp .sp-photo label .sp-ic{stroke:#fff!important;width:18px!important;height:18px!important}
 </style></head><body><div id="topw"></div><aside id="side" aria-label="Menu"></aside><div id="scrim" onclick="closeD()"></div><main id="app"></main><footer id="foot"><a href="#help">Need help?</a><a href="#privacy">Privacy</a><a href="#terms">Terms</a><span style="flex-basis:100%">© 2026 GOV · govhub.ng</span></footer><nav class="bt" id="nav"></nav>
 <div class="sheet" id="sheet"><div id="sh"></div></div>
-<script src="/vendor/msal-browser.min.js"></script><script src="/vendor/qrcode.js"></script><script src="/gov-config.js"></script><script src="/gov-frontend.js"></script><script src="/gov-role-theme.js"></script><script>
+<script src="/vendor/msal-browser.min.js"></script><script src="/vendor/qrcode.js"></script><script src="/gov-config.js"></script><script src="/gov-frontend.js"></script><script src="/gov-role-theme.js"></script><script src="/gov-design-system.js"></script><script>
 const $=i=>document.getElementById(i),N=n=>"₦"+Math.round(n).toLocaleString("en-NG"),D=()=>new Date().toLocaleString("en-NG",{dateStyle:"medium",timeStyle:"short"});
 const IC={home:"M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z",deals:"M4 8h14l-3-3M20 16H6l3 3",doc:"M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6",money:"M3 6h18v12H3zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6",more:"M4 7h16M4 12h16M4 17h16",profile:"M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4 21a8 8 0 0 1 16 0",team:"M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M2 20a7 7 0 0 1 14 0M16 4a3.5 3.5 0 0 1 0 7M18 14a7 7 0 0 1 4 6",cust:"M4 5h16v14H4zM8 10h8M8 14h5",bell:"M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4",gear:"M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2",school:"M2 9l10-5 10 5-10 5zM6 11v5c3.5 2.5 8.5 2.5 12 0v-5M22 9v6",book:"M4 4h6a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H4zM20 4h-6a2 2 0 0 0-2 2v14a2 2 0 0 1 2-2h6z",pill:"M10.5 3.5a5 5 0 0 1 7 7l-7 7a5 5 0 0 1-7-7zM7 7l7 7",food:"M6 3v8a2 2 0 0 0 4 0V3M8 11v10M17 3c-2 0-3 3-3 7h3v11",needle:"M20 4L8 16M5 21l3-5 2 2zM16 3.5a2 2 0 1 1 3.5 3",shield:"M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4",bolt:"M13 2L4 14h7l-1 8 9-12h-7z",fp:"M12 11v4M8.5 8.5A5 5 0 0 1 17 12v2a10 10 0 0 1-1 4M7 12v2a6 6 0 0 1-1 3M12 5a7 7 0 0 1 7 7M5 12a7 7 0 0 1 3-5.7M10 14c0 3-1 5-2 6M14 15c0 3-.5 4.5-1.5 6",check:"M5 12l5 5 9-10",x:"M6 6l12 12M18 6L6 18",out:"M10 4H5v16h5M14 8l4 4-4 4M18 12H9",help:"M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5V14M12 17.5v.01",chev:"M6 15l6-6 6 6",grade:"M4 4h16v16H4zM8 9h8M8 13h8M8 17h4"};
 const I=(n,s=20)=>`<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${IC[n]}"/></svg>`;
@@ -1561,7 +1631,7 @@ const app=r!=="platform"&&(T||O)&&!PUB.includes(r)&&!ONB.includes(r);document.bo
 const roleId=window.GOVRoleTheme.forRoute(r,T?"teacher":O?"owner":null);window.GOVRoleTheme.apply(roleId);
 $("topw").innerHTML=app?`<div class="top card"><button class="mbtn" onclick="openD()" aria-label="Open menu">${I("more",22)} Menu</button><a class="logo" href="#${T?"tdash":"dashboard"}">${LOGO}GOV</a><a class="mbtn" href="#help">${I("help",22)} Help</a></div>`:(r==="site"||r==="portal"||r==="school-result"||r.startsWith("sch-"))?"":`<div class="top"><a class="logo" href="#landing">${LOGO}GOV</a></div>`;
 $("nav").style.display=app?"":"none";$("nav").innerHTML=app?(T?[["tdash","home","Home"],["klass","grade","My class"],["profile","profile","Profile"]]:[["dashboard","home","Home"],["classes","school","Classes"],["team","team","Teachers"],["alerts","bell","Alerts"],["rdesign","doc","Result design"],["cbt","book","CBT"]]).map(n=>`<a href="#${n[0]}" class="${r===n[0]?"on":""}"><b>${I(n[1],22)}</b>${n[2]}</a>`).join(""):"";$("side").style.display=app?"":"none";$("side").innerHTML=app?drawer(r):"";
-$("app").innerHTML=R[r]();if(r==="business")sl();if(r==="signature")pad();scrollTo(0,0)}
+$("app").innerHTML=(window.GOVDesign?window.GOVDesign.banner(r):"")+R[r]();if(r==="business")sl();if(r==="signature")pad();scrollTo(0,0)}
 Object.assign(R,{
 join:()=>{const m=S.team.find(x=>x.tok===S.jt);if(!S.u||!S.u.biz||!m)return`<a href="#landing">‹ Home</a><h1>This invite isn’t valid</h1><p class="mut">Ask the school owner to send you a new invite link.</p>`;
 if(m.joined)return`<h1>You have already joined ${esc(S.u.biz)}</h1><a class="btn f" href="#login">Log in</a>`;
