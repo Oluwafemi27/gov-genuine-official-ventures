@@ -19,7 +19,7 @@ function corsHeaders(origins, requestOrigin) {
   const headers = { 'access-control-allow-headers': 'content-type, authorization', 'access-control-allow-methods': 'GET, PUT, POST, DELETE, OPTIONS', 'access-control-max-age': '600', vary: 'Origin' };
   if (!origins.length) headers['access-control-allow-origin'] = 'null';
   else if (!requestOrigin) headers['access-control-allow-origin'] = origins[0];
-  else if (origins.includes(String(requestOrigin).replace(/\/+$/, ''))) headers['access-control-allow-origin'] = requestOrigin;
+  else if ((origins.includes(String(requestOrigin).replace(/\/+$/, '')) || /^https:\/\/[a-z0-9-]+\.privateschools\.tech$/.test(String(requestOrigin).replace(/\/+$/, '')))) headers['access-control-allow-origin'] = requestOrigin;
   // A request from any other origin gets no allow-origin header, so the browser refuses it.
   return headers;
 }
