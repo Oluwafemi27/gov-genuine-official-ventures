@@ -988,3 +988,63 @@ body:not(.app) #app{padding-bottom:16px}
 .st-empty>span{display:block;font-size:22px}
 .st-empty,.st-loading{text-align:center;color:var(--mut);padding:16px}
 @media (min-width:900px){.st-grid{grid-template-columns:minmax(0,2fr) minmax(0,1fr);align-items:start}}
+
+/* ============================================================
+   Design system layer
+   Written by the app design system (frontend/app/src/design-system.ts).
+   The role colour layer, the role banner, smooth buttons and the
+   white surfaces that sit on top of them.
+   ============================================================ */
+
+/* ---------- Role colour layer ----------
+   The page is washed with the shade of the role that is signed in. Each role
+   owns exactly one shade, so the layer can never show a borrowed colour. The
+   panels on top stay white, which is what keeps the wash readable. */
+body[data-role]{background-color:var(--bg)!important;background-image:var(--role-layer)!important;background-attachment:fixed!important;background-size:cover!important;background-repeat:no-repeat!important}
+@media(min-width:1000px){body.app[data-role] aside{background:linear-gradient(170deg,var(--role-deep) 0%,color-mix(in srgb,var(--role-action) 70%,var(--role-deep)) 100%)!important}}
+body[data-role] .greet{background:linear-gradient(120deg,var(--role-deep),var(--role-action))!important}
+body.app[data-role] .av{background:var(--role-action)!important}
+body.app[data-role] #topw .top.card{border-top:3px solid var(--role-base)}
+
+/* ---------- Role banner ----------
+   The one page that opens in each role: the role's own gradient, a portrait
+   that stands for the role, and the people around it. */
+.gb{position:relative;isolation:isolate;display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin:0 0 18px;padding:18px 20px;border-radius:var(--ds-radius-lg,18px);background:linear-gradient(135deg,var(--role-deep) 0%,var(--role-base) 100%);color:#fff;overflow:hidden;box-shadow:var(--ds-elevation-3,var(--sh2))}
+.gb::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(100deg,color-mix(in srgb,var(--role-deep) 92%,transparent) 0%,color-mix(in srgb,var(--role-deep) 52%,transparent) 48%,transparent 80%)}
+.gb-face{width:78px;height:78px;border-radius:50%;object-fit:cover;flex:none;border:3px solid rgba(255,255,255,.92);box-shadow:0 8px 22px rgba(9,43,37,.4)}
+.gb-text{min-width:0;flex:1 1 240px;display:grid;gap:4px}
+.gb-kicker{font:700 11px/1 "Public Sans",sans-serif;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.84)}
+.gb-title{font:650 23px/1.18 var(--serif);color:#fff;letter-spacing:-.012em}
+.gb-sub{font-size:13.5px;line-height:1.5;color:rgba(255,255,255,.88);max-width:54ch}
+.gb-people{display:flex;flex:none;padding-left:12px}
+.gb-people-img{width:38px;height:38px;border-radius:50%;object-fit:cover;border:2px solid rgba(255,255,255,.9);margin-left:-12px;box-shadow:0 4px 12px rgba(9,43,37,.35);background:var(--card)}
+.gb-people-img:first-child{margin-left:0}
+@media(max-width:560px){.gb{padding:15px 16px;gap:14px}.gb-title{font-size:19px}.gb-face{width:64px;height:64px}.gb-people{display:none}}
+
+/* ---------- Buttons ----------
+   Every button answers the pointer. The focus ring follows the role, so a
+   teacher gets Iridescent Green rather than the old brass default. */
+#app .btn:focus-visible,.sheet .btn:focus-visible,#govAuthStatus .btn:focus-visible{outline:2px solid var(--role-action,var(--gr));outline-offset:3px}
+#app .btn:not(.o):hover{transform:translateY(-1px);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 10px 22px -12px color-mix(in srgb,var(--role-action,var(--gr)) 70%,transparent)}
+#app .btn:not(.o):active{transform:translateY(1px) scale(.985);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 1px 2px rgba(15,61,46,.25)}
+#app .btn.o{transition:transform .16s var(--ds-motion-ease,var(--ease)),background .16s var(--ds-motion-ease,var(--ease)),border-color .16s var(--ds-motion-ease,var(--ease)),box-shadow .16s var(--ds-motion-ease,var(--ease))}
+#app .btn.o:hover{transform:translateY(-1px);box-shadow:var(--ds-elevation-1,var(--sh1))}
+/* The gold seal button on the owner queue keeps its own colour, and its own
+   legible foreground. */
+#app .queue .btn{background:var(--seal);color:#1c1503;box-shadow:none;justify-self:start}
+#app .queue .btn:hover{transform:translateY(-1px);box-shadow:0 8px 18px -10px rgba(199,154,43,.8)}
+
+/* ---------- Cards ----------
+   One surface pattern for the panels, with enough elevation to separate the
+   white card from the role wash behind it. */
+#app .pn{box-shadow:var(--ds-elevation-1,var(--sh1));border-color:color-mix(in srgb,var(--line) 88%,var(--role-base,var(--gr)))}
+#app .box{box-shadow:var(--ds-elevation-1,var(--sh1))}
+#app .stat{box-shadow:var(--ds-elevation-1,var(--sh1))}
+#app .qa a,#app .tpc,#app .cl{transition:transform .18s var(--ds-motion-ease,var(--ease)),box-shadow .18s var(--ds-motion-ease,var(--ease)),border-color .18s var(--ds-motion-ease,var(--ease))}
+#app .qa a:hover,#app .tpc:hover{transform:translateY(-2px);box-shadow:var(--ds-elevation-2,var(--sh2));border-color:color-mix(in srgb,var(--role-base,var(--gr)) 45%,var(--line))}
+
+/* ---------- Avatars ----------
+   Records keep their own uploaded picture, or their initials. Only the role
+   portrait is a photograph. */
+#app .avt{transition:transform .18s var(--ds-motion-ease,var(--ease)),box-shadow .18s var(--ds-motion-ease,var(--ease))}
+#app .avt:hover{transform:scale(1.04)}
