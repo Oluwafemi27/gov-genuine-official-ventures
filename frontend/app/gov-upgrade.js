@@ -4,14 +4,11 @@
 @media(min-width:900px){body main{max-width:1440px!important}.st-shell{max-width:1240px!important;width:100%}}
 .sp{max-width:1200px;width:100%}
 @media(max-width:600px){.st-shell{padding-left:8px!important;padding-right:8px!important}.sp-card{padding:14px}}
-@media(min-width:960px){.sp-view[data-tab=Home]:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
-.sp-view[data-tab=Home]>:is(#stPayNote,.sp-card:first-of-type,h3,.sp-quick){grid-column:1/-1}}
+@media(min-width:960px){.sp-view[data-tab=Home]:not([hidden]){display:block}}
 .g-tabs{display:flex;gap:6px;overflow-x:auto;padding:4px 0;margin:8px 0}
 .g-tabs button{flex:none;min-height:44px;padding:8px 16px;border-radius:22px;border:1px solid #cdd6ea;background:#fff;color:#0f1f4b;font-weight:600;cursor:pointer}
 .g-tabs button[aria-pressed=true]{background:#0f1f4b;border-color:#0f1f4b;color:#fff}
 .g-tools{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.g-tools>*{flex:1 1 200px}
-.sp-me .sp-card:has(.sp-who){background:linear-gradient(135deg,#e9f0ff,#fff 60%)}
-.sp-me .sp-stats>*{background:#fff;border:1px solid #e6eaf3;border-radius:12px;padding:10px}
 .g-logo{width:56px;height:56px;object-fit:contain;display:block;margin:8px 0}.sp-top .g-logo{margin:0 auto 4px}.sp-top span.g-logo svg{width:100%;height:100%}
 .g-n{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;margin-left:6px;border-radius:9px;background:#c62828;color:#fff;font:700 11px system-ui}
 #gBell{position:fixed;right:16px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:40;width:48px;height:48px;border-radius:50%;border:1px solid #cdd6ea;background:#fff;color:#0f1f4b;display:grid;place-items:center}
@@ -116,14 +113,18 @@
     }
     const top = document.querySelector('.sp-me > .sp-top');
     if (top) {
-      if (!document.querySelector('.g-st')) top.insertAdjacentHTML('afterend', `<nav class="g-tabs g-st">${['Home', 'Results', 'Subjects', 'Timetable', 'Notices', 'Fees'].map((t) => `<button onclick="spTab('${t}')" data-s="${t}">${t}</button>`).join('')}</nav>`);
+      if (!document.querySelector('.sp-nav') && !document.querySelector('.g-st')) top.insertAdjacentHTML('afterend', `<nav class="g-tabs g-st">${['Home', 'Results', 'Subjects', 'Timetable', 'Notices', 'Fees'].map((t) => `<button onclick="spTab('${t}')" data-s="${t}">${t}</button>`).join('')}</nav>`);
       const open = document.querySelector('.sp-view:not([hidden])')?.dataset.tab;
-      document.querySelectorAll('[data-s]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.s === open));
+      document.querySelectorAll('.sp-nav [role="tab"]').forEach((b) => {
+        const selected = b.dataset.tab === open;
+        b.setAttribute('aria-selected', String(selected));
+        b.tabIndex = selected ? 0 : -1;
+      });
       const note = portal?.courses?.notices || '';
       const key = 'gov-note-' + portal?.student?.admissionNo;
       try {
         if (open === 'Notices') localStorage.setItem(key, note);
-        badge(document.querySelector('[data-s=Notices]'), note && localStorage.getItem(key) !== note ? 1 : 0);
+        badge(document.querySelector('.sp-nav [data-tab="Notices"]'), note && localStorage.getItem(key) !== note ? 1 : 0);
       } catch (e) { /* storage blocked: no badge */ }
     }
     const head = document.querySelector('.sp-me > .sp-top > div') || document.querySelector('.st-header');
@@ -132,6 +133,7 @@
       head.insertAdjacentHTML('afterbegin', src ? `<img class="g-logo" alt="School logo" src="${esc(src)}">` : `<span class="g-logo">${LOGO}</span>`);
     }
   };
+  addEventListener('gov:notifications', paint);
   let queued = false;
   new MutationObserver(() => {
     if (queued) return;
@@ -146,10 +148,10 @@
   const css = document.createElement('style');
   css.textContent = `
 .sp-top .g-logo{width:44px;height:44px}
-.sp-top>div{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;column-gap:10px}
-.sp-top>div>.g-logo{margin:0}.sp-top>div>small{flex-basis:100%}
+.sp-top>div{display:grid;grid-template-columns:auto minmax(0,1fr);justify-content:start;align-items:center;column-gap:10px}
+.sp-top>div>.g-logo{grid-column:1;grid-row:1/4;margin:0}
 .sp-bio:not(:empty)~.sp-quote{display:none}.sp-bio:empty{display:none}
-@media(max-width:600px){.sp-me .sp-stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}}`;
+@media(max-width:600px){.sp-top>div>.g-logo{width:38px;height:38px}.sp-top>div>.g-logo svg{width:38px;height:38px}}`;
   document.head.append(css);
 })();
 
@@ -157,19 +159,12 @@
 (() => {
   const css = document.createElement('style');
   css.textContent = `
-.sp-me>.sp-top{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:12px;text-align:left;background:#fff;border:1px solid #e6eaf3;border-radius:16px;padding:10px 12px}
-.sp-me>.sp-top>div{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:10px;justify-content:start;align-items:center}
-.sp-me>.sp-top>div>.g-logo{grid-column:1;grid-row:1/3;align-self:center;display:grid;place-items:center;width:44px;height:44px;margin:0}.sp-me>.sp-top>div>.g-logo svg{display:block;width:44px;height:44px;margin:0}
-.sp-me>.sp-top>div>h2{grid-column:2;grid-row:1;font-size:18px;line-height:1.2;align-self:end}
-.sp-me>.sp-top>div>small{grid-column:2;grid-row:2;align-self:start;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sp-me>.sp-top .sp-round{display:grid;place-items:center;padding:0;line-height:1;margin:0}
-.sp-me>.sp-top>.sp-btn{margin:0;width:auto}
-@media(max-width:420px){.sp-me>.sp-top>.sp-btn{width:44px;padding:0;gap:0;font-size:0}}
-.sp-me .sp-photo label{display:grid;place-items:center;width:36px;height:36px;margin:0;padding:0;box-sizing:border-box;background:#fff;color:#0f1f4b;border:1px solid #cdd6ea;box-shadow:0 2px 8px #0f1f4b33}
-.sp-me .sp-photo label .sp-ic{display:block;width:20px;height:20px;stroke:#0f1f4b!important;fill:none!important;stroke-width:1.8}
+.sp-me .sp-photo label{display:grid;place-items:center;width:28px;height:28px;margin:0;padding:0;box-sizing:border-box;background:var(--role-action,#168d89);color:#fff;border:2px solid #fff;box-shadow:0 2px 8px rgba(15,61,46,.2)}
+.sp-me .sp-photo label .sp-ic{display:block;width:14px;height:14px;stroke:#fff!important;fill:none!important;stroke-width:1.8}
 body:has(.sp-me) #app{min-height:0!important;padding-bottom:0!important}
 body:has(.sp-me) main{padding-bottom:8px!important}
-body:has(.sp-me) #foot{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:2px 20px;margin:0!important;padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px))!important;border-top:1px solid #e6eaf3;line-height:1.4;font-size:13px;text-align:center}
+body:has(.sp-me) #foot{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:2px 20px;width:100%;max-width:1320px;margin:0 auto!important;padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px))!important;border-top:1px solid var(--line);line-height:1.4;font-size:13px;text-align:center}
 body:has(.sp-me) #foot a{margin:0;padding:4px 0;min-height:0}
 body:has(.sp-me) #foot span{margin:0}`;
   document.head.append(css);
@@ -177,7 +172,7 @@ body:has(.sp-me) #foot span{margin:0}`;
   const fix = () => {
     const icon = document.querySelector('.sp-photo label .sp-ic');
     if (icon && !icon.dataset.pencil) { icon.dataset.pencil = '1'; icon.innerHTML = PENCIL; }
-    const share = document.querySelector('.sp-top > .sp-btn');
+    const share = document.querySelector('.sp-top-actions .sp-share');
     if (share && !share.ariaLabel) share.ariaLabel = 'Share';
   };
   new MutationObserver(fix).observe(document.body, { childList: true, subtree: true });
