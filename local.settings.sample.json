@@ -21,6 +21,8 @@
     "DATA_SECRET": "",
     "TERMII_API_KEY": "",
     "TERMII_SENDER_ID": "",
+    "RESEND_API_KEY": "",
+    "RESEND_FROM_EMAIL": "",
     "ALLOW_SELF_APPROVAL": "",
     "MAX_UPLOAD_BYTES": "10485760",
     "MAX_STATE_BYTES": "1800000",

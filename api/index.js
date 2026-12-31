@@ -98,6 +98,15 @@ const sms = env.TERMII_API_KEY ? async (to, text) => {
   const r = await fetch(`${env.TERMII_BASE_URL || 'https://api.ng.termii.com'}/api/sms/send`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ api_key: env.TERMII_API_KEY, from: env.TERMII_SENDER_ID, to, sms: text, type: 'plain', channel: 'dnd' }) });
   if (!r.ok) throw new Error(`SMS failed: ${r.status}`);
 } : null;
+const email = env.RESEND_API_KEY && env.EMAIL_FROM ? async ({ to, subject, text }) => {
+  const r = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ from: env.EMAIL_FROM, to: [to], subject, text }),
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!r.ok) throw new Error(`Resend email request failed: ${r.status}`);
+} : null;
 const ocr = env.OCR_ENDPOINT ? async ({ buffer, kind }) => {
   const r = await fetch(`${env.OCR_ENDPOINT.replace(/\/$/, '')}/ocr`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-ocr-key': env.OCR_KEY || '' }, body: JSON.stringify({ file: buffer.toString('base64'), kind }), signal: AbortSignal.timeout(110000) });
   const out = await r.json().catch(() => ({}));
@@ -122,7 +131,7 @@ const site = env.BLOB_STORAGE_CONNECTION_STRING ? {
 const origins = parseOrigins(env.APP_ORIGIN);
 const seoOrigin = env.SITE_ORIGIN || origins[0];
 const seo = site && seoOrigin ? require('./seo').createSeo({ db, site, origin: seoOrigin }) : null;
-const service = createService({ db, env, sms, blobs, didit, seo, ocr });
+const service = createService({ db, env, sms, blobs, didit, seo, ocr, email });
 let jwks, firebaseJwks;
 const firebaseProject = () => env.FIREBASE_PROJECT_ID || env.FIREBASE_PROJECT;
 // A cold instance has to download Google's signing keys before it can verify anyone. Give that fetch room and keep the keys cached.
@@ -141,7 +150,7 @@ async function userFrom(request, log = () => {}) {
     try {
       const { payload } = await jwtVerify(token, firebaseKeys(), { issuer: `https://securetoken.google.com/${projectId}`, audience: projectId });
       const sub = String(payload.user_id || payload.sub || '');
-      if (sub) return { sub, provider: 'firebase' };
+      if (sub) return { sub, provider: 'firebase', email: payload.email };
     } catch (e) {
       if (isTransientAuthError(e)) transient = e;
       else log(`Firebase token rejected: ${e.code || e.name}${e.claim ? ` (${e.claim})` : ''}`);
@@ -149,7 +158,7 @@ async function userFrom(request, log = () => {}) {
   }
   if (env.ENTRA_ISSUER && env.ENTRA_AUDIENCE && env.ENTRA_JWKS_URI) {
     jwks = jwks || createRemoteJWKSet(new URL(env.ENTRA_JWKS_URI), { timeoutDuration: 10000 });
-    try { const { payload } = await jwtVerify(token, jwks, { issuer: env.ENTRA_ISSUER, audience: env.ENTRA_AUDIENCE }); const sub = String(payload.oid || payload.sub || ''); if (sub) return { sub, provider: 'entra' }; }
+    try { const { payload } = await jwtVerify(token, jwks, { issuer: env.ENTRA_ISSUER, audience: env.ENTRA_AUDIENCE }); const sub = String(payload.oid || payload.sub || ''); if (sub) return { sub, provider: 'entra', email: payload.email || payload.preferred_username || payload.upn }; }
     catch (e) { if (isTransientAuthError(e)) transient = transient || e; }
   }
   if (transient) throw unavailable(transient);

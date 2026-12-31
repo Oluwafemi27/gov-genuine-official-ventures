@@ -183,9 +183,15 @@
 
   R.alerts = () => {
     const N = S.notifs, un = N.filter((n) => !n.r).length;
-    const h = PH('Notifications', { sub: N.length ? (un ? `${plural(un, 'unread update', 'unread updates')}.` : 'You have read everything.') : 'You’re all caught up.', live: true })
+    N.forEach((n) => { n.r = 1; });
+    if (un) {
+      setTimeout(() => {
+        if (location.hash === '#alerts') window.markNotificationsRead().catch((e) => alertT('Could not save read status. Notifications may reappear after reload. ' + esc(e.message || 'Please try again.')));
+      }, 0);
+      setTimeout(() => { if (location.hash === '#alerts') draw(); }, 0);
+    }
+    return PH('Notifications', { sub: N.length ? 'You have read everything.' : 'You’re all caught up.', live: true })
       + `<section class="pn">${N.length ? `<ul class="tl2">${N.map((n) => `<li class="${n.r ? '' : 'new'}"><span>${esc(n.t)}</span><time>${esc(n.d)}</time></li>`).join('')}</ul>` : empty('bell', 'Nothing new', 'When a teacher submits a class or something needs your attention, it shows up here.')}</section>`;
-    N.forEach((n) => { n.r = 1; }); save(); return h;
   };
 
   R.tnotifs = () => {

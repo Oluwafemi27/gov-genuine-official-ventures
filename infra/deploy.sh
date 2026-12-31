@@ -9,19 +9,19 @@ set -euo pipefail
 : "${RG:?}" "${LOCATION:?}" "${FUNC:?}" "${COSMOS:?}" "${STORAGE:?}" "${DATA_SECRET:?Set DATA_SECRET (32+ chars) and keep it. Changing it later breaks tokens/encrypted data}"
 [ ${#DATA_SECRET} -ge 32 ] || { echo "DATA_SECRET must be at least 32 characters"; exit 1; }
 # A redeploy REPLACES the Function App settings with what Bicep sets, so pass every secret you use, every time.
-for v in TERMII_API_KEY SENTRY_DSN DIDIT_API_KEY DIDIT_WEBHOOK_SECRET OCR_KEY; do [ -n "${!v:-}" ] || echo "note: $v is empty, that feature stays off (and any value set earlier in the portal is cleared)"; done
+for v in TERMII_API_KEY SENTRY_DSN DIDIT_API_KEY DIDIT_WEBHOOK_SECRET OCR_KEY RESEND_API_KEY RESEND_FROM_EMAIL; do [ -n "${!v:-}" ] || echo "note: $v is empty, that feature stays off (and any value set earlier in the portal is cleared)"; done
 
 az group create -n "$RG" -l "$LOCATION" -o none
 echo "== what-if =="; az deployment group what-if -g "$RG" -f infra/main.bicep --no-pretty-print -p \
   functionAppName="$FUNC" cosmosAccountName="$COSMOS" storageAccountName="$STORAGE" dataSecret="$DATA_SECRET" \
   appOrigin="${APP_ORIGIN:-}" firebaseProjectId="${FIREBASE_PROJECT_ID:-}" \
-  termiiApiKey="${TERMII_API_KEY:-}" sentryDsn="${SENTRY_DSN:-}" diditApiKey="${DIDIT_API_KEY:-}" \
+  termiiApiKey="${TERMII_API_KEY:-}" resendApiKey="${RESEND_API_KEY:-}" resendFromEmail="${RESEND_FROM_EMAIL:-}" sentryDsn="${SENTRY_DSN:-}" diditApiKey="${DIDIT_API_KEY:-}" \
   diditWorkflowId="${DIDIT_WORKFLOW_ID:-}" diditWebhookSecret="${DIDIT_WEBHOOK_SECRET:-}" ocrEndpoint="${OCR_ENDPOINT:-}" ocrKey="${OCR_KEY:-}" >/dev/null
 read -rp "What-if passed. Apply? [y/N] " ok; [ "$ok" = y ] || exit 0
 OUT=$(az deployment group create -g "$RG" -f infra/main.bicep --query properties.outputs -o json -p \
   functionAppName="$FUNC" cosmosAccountName="$COSMOS" storageAccountName="$STORAGE" dataSecret="$DATA_SECRET" \
   appOrigin="${APP_ORIGIN:-}" firebaseProjectId="${FIREBASE_PROJECT_ID:-}" \
-  termiiApiKey="${TERMII_API_KEY:-}" sentryDsn="${SENTRY_DSN:-}" diditApiKey="${DIDIT_API_KEY:-}" \
+  termiiApiKey="${TERMII_API_KEY:-}" resendApiKey="${RESEND_API_KEY:-}" resendFromEmail="${RESEND_FROM_EMAIL:-}" sentryDsn="${SENTRY_DSN:-}" diditApiKey="${DIDIT_API_KEY:-}" \
   diditWorkflowId="${DIDIT_WORKFLOW_ID:-}" diditWebhookSecret="${DIDIT_WEBHOOK_SECRET:-}" ocrEndpoint="${OCR_ENDPOINT:-}" ocrKey="${OCR_KEY:-}")
 echo "$OUT" | python3 -c 'import json,sys; [print(f"{k}: {v[\"value\"]}") for k,v in json.load(sys.stdin).items()]'
 

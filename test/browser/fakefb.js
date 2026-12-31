@@ -9,6 +9,7 @@
     async signInWithEmailAndPassword(e) { user = mk(e); localStorage.fbuser = e; return { user }; },
     async createUserWithEmailAndPassword(e) { user = mk(e); localStorage.fbuser = e; return { user }; },
     async signInWithPopup() { user = mk('google@x.com'); localStorage.fbuser = 'google@x.com'; return { user }; },
+    async sendPasswordResetEmail(e) { window.__resetEmail = e; },
     async signOut() { user = null; delete localStorage.fbuser; }
   };
   const fb = { apps: [], initializeApp() { this.apps.push(1); }, auth: Object.assign(() => auth, { GoogleAuthProvider: function () {} }) };

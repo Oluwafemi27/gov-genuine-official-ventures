@@ -61,6 +61,11 @@ function apply(me) {
 }
 async function loadMe() { const me = await api('/me'); if (me.role) apply(me); else { S.isOwner = me.isOwner; } return me; }
 window.flushGovChanges = () => flush();
+window.markNotificationsRead = async function () {
+  if ((dirty || saving) && !await flush()) throw new Error('Your pending school changes could not be saved.');
+  const result = await post('/notifications/read', {});
+  ver = result.version;
+};
 let publishingSite = false, credentialsLoaded = false, credentialsLoading = false;
 window.toggleSitePublish = async function () {
   if (publishingSite) return;
@@ -171,7 +176,12 @@ async function flush() {
       let changed = false;
       if (patch) snap.rest = split().rest;
       if (!patch) r.state.classes.forEach((c, i) => { if (S.classes[i] && (S.classes[i].pub !== c.pub || S.classes[i].st !== c.st)) { S.classes[i].pub = c.pub; S.classes[i].st = c.st; changed = true; } });
-      if (!patch) takeSnap();
+      if (!patch) {
+        S.notifs = r.state.notifs || [];
+        S.log = r.state.log || [];
+        takeSnap();
+        window.dispatchEvent(new Event('gov:notifications'));
+      }
       if (changed) { draw(); alertT('Publishing and signing need GOV approval first. Open Owner admin to check your verification.'); }
     }
     return true;
@@ -274,7 +284,9 @@ async function afterSignIn(navigate) {
 // The one start-up path. It runs once per page load and never reloads the page.
 hydrateFromBackend = async function () {
   if (booted || booting || bootFailed) return; booting = true;
-  const publicId = new URLSearchParams(location.search).get('school') || location.pathname.match(/\/school\/([a-z0-9-]+)/i)?.[1];
+  // A school website is served from its own subdomain, so only those hosts are
+  // public school sites. The app's own host and the storage host are not.
+const _hp=location.hostname.split('.');const _SCHOOL_DOMAINS=['privateschools.tech'];const publicSlug=_hp.length>2&&_SCHOOL_DOMAINS.includes(_hp.slice(-2).join('.'))&&!['www','api','admin','app'].includes(_hp[0])?_hp[0]:null;const _q=new URLSearchParams(location.search).get('school');const _pp=location.pathname.match(/\/school\/([a-z0-9-]+)/i)?.[1];const publicId=_q||_pp||publicSlug;const publicParam=_q||_pp?'schoolId':'slug';
   let session = null;
   try {
     try { session = await window.GOVAuth.start(); } catch (e) { console.warn('Sign-in is unavailable', e); }
@@ -282,7 +294,7 @@ hydrateFromBackend = async function () {
     if (session && !publicId) { if (!(await afterSignIn(/^#?(landing|login)?$/.test(location.hash)))) bootFailed = true; }
     else if (publicId) {
       window.GOV_PUBLIC_SITE_STATUS = 'loading';
-      const r = await api('/public/school?schoolId=' + encodeURIComponent(publicId)); otpOn = r.otp;
+      const r = await api('/public/school?'+publicParam+'=' + encodeURIComponent(publicId)); otpOn = r.otp;
       if (r.state) { S = { ...fresh(), ...r.state, sess: null, as: null }; if (!location.hash) location.hash = 'site'; else draw(); updatePublicMeta(); }
       window.GOV_PUBLIC_SITE_STATUS = r.state ? 'loaded' : 'unavailable';
       draw();

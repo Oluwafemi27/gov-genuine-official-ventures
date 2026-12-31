@@ -6,7 +6,9 @@
   "scripts": {
     "start": "func start",
     "build:app-theme": "esbuild frontend/app/role-theme.ts --bundle --format=iife --platform=browser --target=es2020 --outfile=frontend/app/gov-role-theme.js",
-    "test": "npm run build:app-theme && node --check api/index.js && node --check frontend/app/gov-role-theme.js && node --check frontend/app/gov-frontend.js && node --check frontend/app/gov-features.js && node --check frontend/app/gov-ui.js && node --check frontend/app/gov-admin.js && node --check frontend/app/gov-cbt.js && node --check frontend/app/gov-templates.js && node --check frontend/app/gov-bursar.js && node --check frontend/app/gov-crm.js && node test/check-html.js && node --test test/*.test.js",
+    "build:app-ui": "esbuild frontend/app/src/design-system.ts --bundle --format=iife --platform=browser --target=es2020 --outfile=frontend/app/gov-design-system.js",
+    "typecheck:app": "tsc --noEmit -p frontend/app/tsconfig.json",
+    "test": "npm run typecheck:app && npm run build:app-theme && npm run build:app-ui && node --check api/index.js && node --check frontend/app/gov-role-theme.js && node --check frontend/app/gov-design-system.js && node --check frontend/app/gov-frontend.js && node --check frontend/app/gov-features.js && node --check frontend/app/gov-ui.js && node --check frontend/app/gov-admin.js && node --check frontend/app/gov-cbt.js && node --check frontend/app/gov-templates.js && node --check frontend/app/gov-bursar.js && node --check frontend/app/gov-crm.js && node test/check-html.js && node --test test/*.test.js",
     "deploy": "func azure functionapp publish ${AZURE_FUNCTION_APP_NAME}"
   },
   "engines": {
@@ -23,6 +25,7 @@
   "main": "api/index.js",
   "devDependencies": {
     "esbuild": "^0.28.2",
-    "playwright": "^1.66.1"
+    "playwright": "^1.66.1",
+    "typescript": "^5.7.2"
   }
 }

@@ -34,7 +34,7 @@ function validateTeacherClass(data, current, submitting) {
 }
 
 const seoLib = require('./seo');
-function createService({ db, env, sms, blobs, didit, seo, pdfText, ocr, psFetch: psFetchImpl }) {
+function createService({ db, env, sms, blobs, didit, seo, pdfText, ocr, email, psFetch: psFetchImpl }) {
   const syncSeo = async (r) => { if (!seo) return; try { await seo.sync(r); } catch (e) { console.error('seo sync failed', e.message); } };
   const secret = () => { if (!env.DATA_SECRET || env.DATA_SECRET.length < 32) fail(503, 'DATA_SECRET is not configured'); return env.DATA_SECRET; };
   const mac = (v) => crypto.createHmac('sha256', secret()).update(v).digest('hex');
@@ -66,6 +66,13 @@ function createService({ db, env, sms, blobs, didit, seo, pdfText, ocr, psFetch:
   const owned = async (user) => (await db.find({ type: 'school', ownerId: user.sub }))[0] || null;
   const needOwned = async (user) => (await owned(user)) || fail(404, 'Set up your school first');
   const teaching = async (user) => { for (const r of await db.findByTeacher(user.sub)) { const i = (r.state.team || []).findIndex((m) => m.entraUserId === user.sub); if (i >= 0) return { record: r, index: i }; } return null; };
+  const validEmail = (value) => {
+    const email = String(value || '').trim().toLowerCase().slice(0, 120);
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : '';
+  };
+  const accountEmail = (user) => {
+    return validEmail(user.email);
+  };
   // Re-read and retry when another device saved first.
   async function mutate(id, change) {
     for (let i = 0; i < 4; i++) {
@@ -78,6 +85,29 @@ function createService({ db, env, sms, blobs, didit, seo, pdfText, ocr, psFetch:
     return fail(409, 'The school is busy. Please try again.', 'busy');
   }
   const notify = (state, text, by) => { const d = now().slice(0, 16).replace('T', ' '); state.notifs = [{ t: text, d, r: 0 }, ...(state.notifs || [])].slice(0, 100); state.log = [{ t: text, d, by }, ...(state.log || [])].slice(0, 200); };
+  const sendEmail = async (message) => {
+    if (!email || !message.to) return;
+    try { await email(message); }
+    catch (e) { console.error('transactional email failed', e.message); }
+  };
+  const sendSchoolUpdate = async (record, text, actorId) => {
+    const recipients = new Set();
+    const ownerEmail = validEmail(record.state.u?.pmail);
+    if (record.ownerId !== actorId && ownerEmail) recipients.add(ownerEmail);
+    for (const member of record.state.team || []) {
+      const address = validEmail(member.mail);
+      if (member.joined && member.entraUserId !== actorId && address) recipients.add(address);
+    }
+    const origin = String(env.APP_ORIGIN || '').split(/[\s,]+/)[0].replace(/\/$/, '');
+    const content = `${record.state.u?.biz || 'Your school'} update\n\n${text}\n\nSign in to GOV${origin ? `: ${origin}/#login` : '.'}`;
+    await Promise.all([...recipients].map((to) => sendEmail({ to, subject: 'School update', text: content })));
+  };
+  const countAddedStudents = (before, after) => (after.classes || []).reduce((count, current) => {
+    const key = (c) => `${c.n}|${c.term || ''}|${c.sess || ''}`;
+    const previous = (before.classes || []).find((c) => key(c) === key(current));
+    const existing = new Set((previous?.stu || []).map(pub.norm));
+    return count + (current.stu || []).filter((name) => !existing.has(pub.norm(name))).length;
+  }, 0);
 
   const publicMember = ({ tok, tokHash, entraUserId, ...m }) => m;
   function ownerState(record) {
@@ -113,12 +143,38 @@ function createService({ db, env, sms, blobs, didit, seo, pdfText, ocr, psFetch:
 
   add('GET', 'me', 'user', async ({ user }) => {
     const base = { uid: user.sub, isOwner: isPlatform(user) };
-    const mine = await owned(user);
-    if (mine) return { ...base, role: 'owner', ...view(mine) };
-    const t = await teaching(user);
+    let mine = await owned(user);
+    const email = accountEmail(user), validEmail = !!email;
+    if (mine) {
+      if (validEmail && !String(mine.state.u?.pmail || '').trim()) {
+        const { record } = await mutate(mine.id, (r) => {
+          const profile = r.state.u = r.state.u || {};
+          if (!String(profile.pmail || '').trim()) profile.pmail = email;
+        });
+        mine = record;
+      }
+      return { ...base, role: 'owner', ...view(mine) };
+    }
+    let t = await teaching(user);
+    if (t && validEmail && !String(t.record.state.team[t.index].mail || '').trim()) {
+      const { record } = await mutate(t.record.id, (r) => {
+        const member = (r.state.team || []).find((m) => m.entraUserId === user.sub);
+        if (member && !String(member.mail || '').trim()) member.mail = email;
+      });
+      const index = (record.state.team || []).findIndex((m) => m.entraUserId === user.sub);
+      if (index >= 0) t = { record, index };
+    }
     if (t) return { ...base, role: 'teacher', teacherIndex: t.index, state: teacherState(t.record, t.index), version: t.record.version };
     if (await bursarDoc(user)) return { ...base, role: null, bursar: true, state: null, version: 0 };
     return { ...base, role: null, state: null, version: 0 };
+  });
+
+  add('POST', 'notifications/read', 'user', async ({ user }) => {
+    const mine = await needOwned(user);
+    const { record } = await mutate(mine.id, (r) => {
+      r.state.notifs = (r.state.notifs || []).map((notification) => ({ ...notification, r: 1 }));
+    });
+    return { version: record.version };
   });
 
   add('PUT', 'state', 'user', async ({ user, body }) => {
@@ -130,6 +186,7 @@ function createService({ db, env, sms, blobs, didit, seo, pdfText, ocr, psFetch:
     if (mine && body.baseVersion !== mine.version) fail(409, 'This school changed on another device. The latest copy has been loaded.', 'stale');
     const { isOwner, sess, as, jt, kc, ...rest } = incoming;
     const state = { ...rest, u: { ...rest.u, schoolId: id, sitePublished: rest.u?.sitePublished === 1 ? 1 : 0 }, classes: rest.classes || [], archives: rest.archives || [] };
+    if (!String(state.u.pmail || '').trim() && accountEmail(user)) state.u.pmail = accountEmail(user);
     delete state.u.entraUserId; delete state.u.teamMemberIds;
     const old = mine?.state || {};
     // Teacher identity belongs to the server.
@@ -138,6 +195,8 @@ function createService({ db, env, sms, blobs, didit, seo, pdfText, ocr, psFetch:
     if (verification?.status === 'approved' && (old.u?.sig && state.u.sig !== old.u.sig || state.u.biz !== old.u?.biz)) verification = { ...verification, status: 'pending', reason: 'Name or signature changed', submittedAt: now() };
     enforce(state, old, verification?.status);
     state.u.kyc = KYC[verification?.status || 'unverified'];
+    const addedStudents = countAddedStudents(old, state);
+    const studentUpdate = addedStudents ? `${addedStudents} student${addedStudents === 1 ? '' : 's'} added to the school register` : '';
     if (Buffer.byteLength(JSON.stringify(state)) > Number(env.MAX_STATE_BYTES || 1800000)) fail(413, 'This school record is too large. Remove older reports and try again.');
     let record;
     if (mine) {
@@ -148,6 +207,7 @@ function createService({ db, env, sms, blobs, didit, seo, pdfText, ocr, psFetch:
       await db.create(record);
     }
     if (seo && seoLib.fingerprint(record) !== seoLib.fingerprint(mine)) await syncSeo(record);
+    if (studentUpdate) await sendSchoolUpdate(record, studentUpdate, user.sub);
     return view(record);
   });
 
@@ -207,19 +267,24 @@ function createService({ db, env, sms, blobs, didit, seo, pdfText, ocr, psFetch:
   add('POST', 'invites/accept', 'user', async ({ user, body }) => {
     if (await owned(user)) fail(400, 'This account already owns a school. Sign in with a different email.');
     if (await teaching(user)) fail(400, 'This account is already a teacher at a school');
-    await mutate(body.schoolId, (r) => {
+    const { record } = await mutate(body.schoolId, (r) => {
       const m = invited(r, body.token) || fail(404, 'This invite is not valid or has expired');
       const name = pub.clean(String(body.name || '').trim()).slice(0, 80), phone = String(body.phone || '').replace(/\D/g, '');
       if (name.length < 3) fail(400, 'Enter your full name');
       if (!/^0\d{10}$/.test(phone)) fail(400, 'Enter an 11-digit phone number starting with 0');
-      Object.assign(m, { n: name, p: phone, joined: now().slice(0, 10), entraUserId: user.sub }); delete m.tokHash;
+      const memberEmail = accountEmail(user);
+      Object.assign(m, { n: name, p: phone, joined: now().slice(0, 10), entraUserId: user.sub, ...(memberEmail ? { mail: memberEmail } : {}) }); delete m.tokHash;
       notify(r.state, `${name} joined as a teacher`, name);
     });
+    const member = (record.state.team || []).find((m) => m.entraUserId === user.sub);
+    if (member?.mail) await sendEmail({ to: member.mail, subject: `Welcome to ${record.state.u.biz} on GOV`, text: `Welcome, ${member.n}!\n\nYour teacher account has joined ${record.state.u.biz} on GOV. Sign in here: ${String(env.APP_ORIGIN || '').split(/[\s,]+/)[0].replace(/\/$/, '')}/#login` });
+    await sendSchoolUpdate(record, `${member?.n || 'A teacher'} joined the school team`, user.sub);
     return { ok: true };
   });
   add('PUT', 'teacher', 'user', async ({ user, body }) => {
     const t = await teaching(user) || fail(403, 'Teacher access required');
     const data = pub.clean(body.class || null), profile = pub.clean(body.profile || {});
+    let update = '', studentUpdate = '';
     const { record } = await mutate(t.record.id, (r) => {
       if (body.baseVersion !== r.version) fail(409, 'The school changed while you were editing. Your changes were not saved; the latest copy will be loaded.', 'stale');
       const i = r.state.team.findIndex((m) => m.entraUserId === user.sub); if (i < 0) fail(403, 'Teacher access required');
@@ -228,6 +293,8 @@ function createService({ db, env, sms, blobs, didit, seo, pdfText, ocr, psFetch:
       for (const k of ['mail', 'sub', 'bio', 'pic']) if (profile[k] !== undefined) me[k] = String(profile[k]).slice(0, 600);
       if (!data) return;
       const c = (r.state.classes || []).find((x) => x.n === data.n && x.t === i) || fail(403, 'This class is not assigned to you');
+      const previousStudents = new Set((c.stu || []).map(pub.norm));
+      const added = data.stu.filter((name) => !previousStudents.has(pub.norm(name))).length;
       const changed = JSON.stringify([...TEACHER_FIELDS, 'stu'].map((k) => c[k] || null)) !== JSON.stringify([...TEACHER_FIELDS, 'stu'].map((k) => data[k] || null));
       const submitting = data.st === 'Submitted' && (c.st !== 'Submitted' || changed);
       if ((c.st === 'Approved' || c.pub) && (changed || submitting)) fail(409, 'These results are already signed. Ask the school owner to return them.', 'locked');
@@ -235,8 +302,11 @@ function createService({ db, env, sms, blobs, didit, seo, pdfText, ocr, psFetch:
       validateTeacherClass(data, c, submitting);
       c.stu = data.stu.map((s) => s.trim());
       for (const k of TEACHER_FIELDS) if (data[k] !== undefined) c[k] = data[k];
-      if (submitting) { c.st = 'Submitted'; c.returnNote = ''; notify(r.state, `${me.n} submitted the ${c.n} results`, me.n); }
+      if (added) { studentUpdate = `${added} student${added === 1 ? '' : 's'} added to the school register`; notify(r.state, studentUpdate, me.n); }
+      if (submitting) { c.st = 'Submitted'; c.returnNote = ''; update = `${me.n} submitted the ${c.n} results`; notify(r.state, update, me.n); }
     });
+    if (studentUpdate) await sendSchoolUpdate(record, studentUpdate, user.sub);
+    if (update) await sendSchoolUpdate(record, update, user.sub);
     return { teacherIndex: t.index, state: teacherState(record, t.index), version: record.version };
   });
 
@@ -292,12 +362,13 @@ function createService({ db, env, sms, blobs, didit, seo, pdfText, ocr, psFetch:
     const reason = pub.clean(String(body.reason || '').trim()).slice(0, 300);
     if (body.decision === 'rejected' && !reason) fail(400, 'Give a reason for rejecting');
     await audit(user, 'kyc_decision', String(body.schoolId || ''), { decision: body.decision });
-    await mutate(body.schoolId, (r) => {
+    const { record } = await mutate(body.schoolId, (r) => {
       if (r.ownerId === user.sub && !env.ALLOW_SELF_APPROVAL) fail(403, 'You cannot approve your own school');
       r.verification = { ...(r.verification || {}), status: body.decision, reason, reviewedBy: user.sub, reviewedAt: now() };
       r.state.u.kyc = KYC[body.decision];
       notify(r.state, body.decision === 'approved' ? 'Your school is now GOV Verified' : `Verification rejected: ${reason}`, 'GOV');
     });
+    await sendSchoolUpdate(record, body.decision === 'approved' ? 'Your school is now GOV Verified' : `Verification rejected: ${reason}`, user.sub);
     return { ok: true };
   });
   add('GET', 'platform/overview', 'user', async ({ user }) => {
@@ -403,12 +474,14 @@ function createService({ db, env, sms, blobs, didit, seo, pdfText, ocr, psFetch:
       const remoteStatus = body.status || body.decision?.status;
       let mapped = diditStatus(remoteStatus);
       if (mapped === 'approved' && !diditApprovalChecks(body.decision || body)) mapped = 'rejected';
-      await mutate(r.id, (current) => {
+      let update = '';
+      const { record } = await mutate(r.id, (current) => {
         current.verification = { ...(current.verification || {}), provider: 'didit', diditSessionId: body.session_id, status: mapped, reason: mapped === 'rejected' && String(remoteStatus || '').toLowerCase() === 'approved' ? 'Didit must confirm a full Nigerian NIN match and a live face check' : '', diditStatus: String(remoteStatus || ''), updatedAt: now() };
         current.state.u.kyc = KYC[mapped];
-        if (mapped === 'approved') notify(current.state, 'Your school is now GOV Verified', 'Didit');
-        if (mapped === 'rejected') notify(current.state, current.verification.reason ? `Didit verification was not approved. ${current.verification.reason}.` : 'Didit verification was not approved. Please review and resubmit.', 'Didit');
+        if (mapped === 'approved') { update = 'Your school is now GOV Verified'; notify(current.state, update, 'Didit'); }
+        if (mapped === 'rejected') { update = current.verification.reason ? `Didit verification was not approved. ${current.verification.reason}.` : 'Didit verification was not approved. Please review and resubmit.'; notify(current.state, update, 'Didit'); }
       });
+      if (update) await sendSchoolUpdate(record, update, null);
     }
     await db.create({ id: `didit_event_${eventId}`, type: 'didit_event', eventId, schoolId, at: now(), ttl: 86400 });
     return { ok: true };
@@ -417,7 +490,7 @@ function createService({ db, env, sms, blobs, didit, seo, pdfText, ocr, psFetch:
   // Public pages
   add('GET', 'public/map', 'none', async () => ({ schools: (await db.find({ type: 'school' })).map(seoLib.mapEntry).filter(Boolean) }));
   add('GET', 'public/schools', 'none', async () => ({ schools: (await db.find({ type: 'school' })).map((r) => pub.directoryEntry(r.id, r.state)).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name)), otp: !!sms }));
-  add('GET', 'public/school', 'none', async ({ query }) => { const r = await school(query.schoolId); if (!r) return { state: null }; const s = pub.publicSite(r.state); if (!s) return { state: null, unpublished: true, otp: !!sms }; s.u.schoolId = r.id; s.u.kyc = KYC[statusOf(r)]; return { state: s, otp: !!sms }; });
+  add('GET', 'public/school', 'none', async ({ query }) => { let r = query.schoolId ? await school(query.schoolId) : null; if (!r && query.slug) { r = (await db.find({ type: 'school' })).find(x => x.state && x.state.u && (x.id === query.slug || pub.slugify(x.state.u.biz) === query.slug)) || null; } if (!r) return { state: null }; const s = pub.publicSite(r.state); if (!s) return { state: null, unpublished: true, otp: !!sms }; s.u.schoolId = r.id; s.u.kyc = KYC[statusOf(r)]; return { state: s, otp: !!sms }; });
   const NOMATCH = 'No published result matches these details. Check them or contact the school office.';
   const report = async (r, m) => { const out = pub.report(r.state, m.c, m.k); out.school.kyc = KYC[statusOf(r)]; out.class.code = await issue(r, m.c, m.s); return out; };
   const otpKey = (b) => [safeId(b.schoolId), pub.norm(b.student), pub.norm(b.className), pub.norm(b.term), pub.norm(b.session), String(b.phone || '').replace(/\D/g, '').slice(-10)].join('|');
