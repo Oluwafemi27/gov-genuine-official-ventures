@@ -100,3 +100,48 @@ node scripts/inline-design.js
 ```
 
 That writes the stylesheet into the `<style id="gov-design">` block in `frontend/app/index.html`, which is what actually ships.
+
+## The app's design system
+
+The app itself is a vanilla-JS SPA, but its design layer is typed TypeScript that is type-checked in CI.
+
+| File | What it holds |
+| --- | --- |
+| `frontend/app/src/design-system.ts` | the token scale (space, radius, motion, elevation), the brand palette, the human-face registry and the role banner |
+| `frontend/app/role-theme.ts` | the role colour layer: which shade the signed-in role owns, and the wash it paints over the page |
+| `frontend/app/gov-design.css` | the stylesheet that consumes those tokens |
+| `frontend/app/gov-portal.css` | the student portal, in the same system |
+
+Both TypeScript files compile to a single browser bundle each, through esbuild:
+
+```bash
+npm run build:app-theme   # role-theme.ts     -> frontend/app/gov-role-theme.js
+npm run build:app-ui      # design-system.ts -> frontend/app/gov-design-system.js
+npm run typecheck:app     # type-check the app TypeScript
+```
+
+The bundles are generated, so they are gitignored and built in CI.
+
+### The role colour layer
+
+Every role owns exactly one shade of the palette, and the page shows it:
+
+| Role | Shade | Hex |
+| --- | --- | --- |
+| School owner | Quetzal Emerald | `#087F55` |
+| Class teacher | Iridescent Green | `#16A879` |
+| Bursar | Tropical Teal | `#087E83` |
+| Student | Brilliant Turquoise | `#36C6C5` |
+| Parent or guardian | Crimson Red | `#B92E3A` |
+| Visitor | Forest Shadow | `#123D32` |
+
+`role-theme.ts` writes that shade to `--role-base` and paints a translucent wash of it over the page (`--role-layer`). The panels on top stay white, which is what keeps the wash readable. No role can pick up another role's shade: the page wash, the side rail, the role banner and the buttons are all derived from the one colour that role owns.
+
+Each role also opens on its own banner — the role's gradient, a portrait that stands for the role, and the people around it. The banner names the shade the role owns, the same shades the landing page explains.
+
+### Human faces
+
+`frontend/app/media/` holds the photographs: one portrait per role, four staff, six pupils and a classroom scene, all face-cropped squares from Pexels. `MANIFEST.md` records every file and its source.
+
+They are decorative. They stand for a role, never for a named record — a real teacher or pupil shows their own uploaded picture, or their initials.
+
