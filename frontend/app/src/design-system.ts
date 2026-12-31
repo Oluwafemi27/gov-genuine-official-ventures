@@ -162,7 +162,6 @@ export const BANNER_COPY: Record<RoleId, BannerCopy> = {
  * banner stays an event rather than wallpaper.
  */
 export const BANNER_ROUTES: Record<string, RoleId> = {
-  dashboard: 'owner',
   business: 'owner',
   kyc: 'owner',
   signature: 'owner',
@@ -170,11 +169,9 @@ export const BANNER_ROUTES: Record<string, RoleId> = {
   tdash: 'teacher',
   join: 'teacher',
   bursar: 'bursar',
-  student: 'student',
   portal: 'parent',
   'school-result': 'parent',
   login: 'visitor',
-  site: 'visitor',
 };
 
 /** The legible foreground for a role's own shade. */
