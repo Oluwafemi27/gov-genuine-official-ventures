@@ -284,7 +284,9 @@ async function afterSignIn(navigate) {
 // The one start-up path. It runs once per page load and never reloads the page.
 hydrateFromBackend = async function () {
   if (booted || booting || bootFailed) return; booting = true;
-const _hp=location.hostname.split('.');const publicSlug=_hp.length>2&&!['www','api','admin','app'].includes(_hp[0])?_hp[0]:null;const _q=new URLSearchParams(location.search).get('school');const _pp=location.pathname.match(/\/school\/([a-z0-9-]+)/i)?.[1];const publicId=_q||_pp||publicSlug;const publicParam=_q||_pp?'schoolId':'slug';
+  // A school website is served from its own subdomain, so only those hosts are
+  // public school sites. The app's own host and the storage host are not.
+const _hp=location.hostname.split('.');const _SCHOOL_DOMAINS=['privateschools.tech'];const publicSlug=_hp.length>2&&_SCHOOL_DOMAINS.includes(_hp.slice(-2).join('.'))&&!['www','api','admin','app'].includes(_hp[0])?_hp[0]:null;const _q=new URLSearchParams(location.search).get('school');const _pp=location.pathname.match(/\/school\/([a-z0-9-]+)/i)?.[1];const publicId=_q||_pp||publicSlug;const publicParam=_q||_pp?'schoolId':'slug';
   let session = null;
   try {
     try { session = await window.GOVAuth.start(); } catch (e) { console.warn('Sign-in is unavailable', e); }
