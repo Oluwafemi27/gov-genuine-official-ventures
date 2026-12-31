@@ -336,7 +336,7 @@ function createService({ db, env, sms, blobs, didit, seo, pdfText, ocr, email, p
     if (didit) fail(400, 'Use Didit to verify your NIN and complete the live face check. Do not upload identity photos.');
     const mine = await needOwned(user), rc = pub.clean(String(body.rc || '').trim()).slice(0, 40), nin = String(body.nin || '').replace(/\D/g, '');
     const folder = `kyc/${safeId(user.sub)}/`, ok = (n) => typeof n === 'string' && n.startsWith(folder) && !n.includes('..');
-    if (!rc || nin.length !== 11 || !ok(body.certificate) || !ok(body.selfie)) fail(400, 'Add the CAC number and certificate, an 11-digit NIN/BVN and a selfie');
+    if (!rc || nin.length !== 11 || !ok(body.certificate)) fail(400, 'Add the CAC number and certificate, and an 11-digit NIN/BVN');
     const locInput = body.loc || {}, lat = Number(locInput.lat), lng = Number(locInput.lng), acc = Number(locInput.acc), capturedAt = Date.parse(locInput.at || '');
     if (!Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lng) || lng < -180 || lng > 180) fail(400, 'Capture a valid school location using your device');
     if (!Number.isFinite(acc) || acc < 0 || acc > 300) fail(400, 'Capture the school location again with accuracy of 300 metres or better');
@@ -709,7 +709,7 @@ function createService({ db, env, sms, blobs, didit, seo, pdfText, ocr, email, p
     const ctx = await cbtTeacher(user, body.classId), items = Array.isArray(body.questions) ? body.questions : cbtCsv(body.csv);
     if (!items.length || items.length > 500) fail(400, 'Import between one and 500 questions');
     const created = [];
-    for (const raw of items) { const q = cbtValidateQuestion(raw), record = { id: cbtId('cbtq'), schoolId: ctx.record.id, classId: cbtClean(body.classId, 80), subject: cbtClean(body.subject, 120), level: cbtClean(body.level, 80), topic: cbtClean(body.topic, 120), ...q, type: 'cbt_question', createdBy: user.sub, createdAt: now() }; await db.create(record); created.push(cbtTeacherQuestion(record)); }
+    for (const raw of items) { const q = cbtValidateQuestion(raw), record = { id: cbtId('cbtq'), schoolId: ctx.record.id, classId: cbtClean(body.classId, 80), subject: cbtClean(body.subject, 120), level: cbtClean(body.level, 80), topic: cbtClean(body.topic, 120), ...q, imageRef: /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(raw.imageRef || '') && raw.imageRef.length < 200000 ? raw.imageRef : '', type: 'cbt_question', createdBy: user.sub, createdAt: now() }; await db.create(record); created.push(cbtTeacherQuestion(record)); }
     return { free: CBT_FREE, questions: created };
   });
   add('GET', 'cbt/exams', 'user', async ({ user }) => { const ctx = await cbtTeacher(user), exams = await db.find({ type: 'cbt_exam', schoolId: ctx.record.id }); return { free: CBT_FREE, exams: exams.filter((e) => cbtMine(ctx, e.classId)).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).map(({ questionIds, ...e }) => ({ ...e, questionCount: questionIds.length })) }; });
@@ -763,11 +763,12 @@ function createService({ db, env, sms, blobs, didit, seo, pdfText, ocr, email, p
     const { missing, invalid } = pdfq.applyAnswers(questions, key), problems = [];
     if (missing.length) problems.push(`No correct answer found for question ${missing.slice(0, 10).join(', ')}${missing.length > 10 ? ' and more' : ''}. Upload the answers PDF or write "Answer: B" under each question.`);
     if (invalid.length) problems.push(`The answer for question ${invalid.slice(0, 10).join(', ')} is not one of its options.`);
+    for (const q of questions) { const m = Number(body.marksByNum?.[q.num]); if (m >= 0.5 && m <= 100) q.marks = m; }
     const preview = questions.map(({ num, text, options, answer, marks, type }) => ({ num, text, options, answer, marks, type }));
     const notes = pictures.length ? [`Pictures were not imported. Check question ${pictures.join(', ')} and those after it: they may need a passage or poster that students must be given.`] : [];
     if (body.preview) return { preview: true, questions: preview, skipped, problems, notes, totalMarks: preview.reduce((n, q) => n + q.marks, 0) };
     if (problems.length) fail(422, problems.join(' '));
-    const made = await routes['POST cbt/questions'].fn({ user, body: { classId: body.classId, subject, topic: body.topic, questions: preview.map(({ text, options, answer, marks, type }) => ({ text, options, answer, marks, type })) } });
+    const made = await routes['POST cbt/questions'].fn({ user, body: { classId: body.classId, subject, topic: body.topic, questions: preview.map(({ num, text, options, answer, marks, type }) => ({ text, options, answer, marks, type, imageRef: body.pics?.[num] })) } });
     const made_exam = await routes['POST cbt/exams'].fn({ user, body: { classId: body.classId, subject, kind: body.kind, title: body.title, term: body.term, session: body.session, durationMin: body.durationMin, opensAt: body.opensAt, closesAt: body.closesAt, questionIds: made.questions.map((q) => q.id), resultVisibility: body.resultVisibility === 'hidden' ? 'hidden' : 'after-submit' } });
     return { imported: made.questions.length, skipped, exam: made_exam.exam, examCode: made_exam.exam.code };
   });
@@ -885,6 +886,19 @@ function createService({ db, env, sms, blobs, didit, seo, pdfText, ocr, email, p
     return { school: { id: r.id, biz: r.state.u?.biz || '', hasPaystack: !!r.paystackEnc }, bursar: { name: b.name }, invoices, payments,
       totals: { invoices: invoices.length, collected: pays.reduce((n, p) => n + p.amount, 0), outstanding: invoices.reduce((n, i) => n + i.remaining, 0), today: pays.filter((p) => p.date === today).reduce((n, p) => n + p.amount, 0) } };
   });
+  const feeTracking = async (r) => {
+    const rows = new Map();
+    for (const inv of r.state.fees?.invoices || []) {
+      const who = { student: pub.norm(inv.student) }, key = `${inv.className}|${who.student}`;
+      if (rows.has(key)) continue;
+      const list = (await feeStatement(r, who)).invoices.filter((i) => i.className === inv.className);
+      const sum = (k) => list.reduce((n, i) => n + i[k], 0);
+      rows.set(key, { student: inv.student, className: inv.className, billed: sum('total'), paid: sum('paid'), balance: sum('remaining'), invoices: list });
+    }
+    return { students: [...rows.values()].sort((a, b) => b.balance - a.balance) };
+  };
+  add('GET', 'fees/tracking', 'user', async ({ user }) => feeTracking(await needOwned(user)));
+  add('GET', 'bursar/tracking', 'user', async ({ user }) => feeTracking((await needBursar(user)).r));
   add('POST', 'bursar/payments', 'user', async ({ user, body }) => {
     const { b, r } = await needBursar(user); await limit(`bpay:${b.uid}`, 80, 3600);
     const inv = invoiceRows(r, await allPayments(r)).find((i) => i.id === String(body.invoiceId || '')) || fail(404, 'That invoice was not found');
@@ -918,7 +932,7 @@ function createService({ db, env, sms, blobs, didit, seo, pdfText, ocr, email, p
     const amount = Math.round(Number(body.amount ?? inv.remaining) * 100) / 100;
     if (!Number.isFinite(amount) || (amount < 100 && amount !== inv.remaining)) fail(400, 'Enter an amount of at least ₦100');
     if (amount > inv.remaining) fail(400, `The most you can pay on this invoice is ₦${inv.remaining.toLocaleString('en-NG')}`);
-    const email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(body.email || '')) ? String(body.email) : 'parent@govhub.ng';
+    const email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(body.email || '')) ? String(body.email) : 'parent@privateschools.tech';
     const reference = `fee_${crypto.randomBytes(16).toString('hex')}`, origin = String(env.APP_ORIGIN || '').split(',')[0].trim();
     const res = await psFetch('https://api.paystack.co/transaction/initialize', { method: 'POST', headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' }, body: JSON.stringify({ email, amount: Math.round(amount * 100), currency: 'NGN', reference, callback_url: `${origin}/?school=${r.id}#student`, metadata: { schoolId: r.id, invoiceId: inv.id, purpose: 'school fees' } }) });
     const x = await res.json().catch(() => ({}));

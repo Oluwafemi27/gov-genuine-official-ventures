@@ -57,7 +57,7 @@
     if (B.phase === 'signin') return `${head}<div class="box" style="padding:16px 18px"><p><b>Sign in to record fee payments.</b></p><p class="mut">Use the account the school owner invited. Open the invite link from the owner if you have not joined yet.</p><button class="btn f" onclick="bursarSignIn()">Sign in</button></div>`;
     if (B.phase === 'error') return `${head}<div class="box" style="padding:16px 18px"><p><b>${esc(B.err)}</b></p><p class="mut">If you were invited, open the invite link again. If your access was removed, ask the school owner.</p><button class="btn o" onclick="bursarRetry()">Try again</button> <button class="btn o" onclick="bursarSignOut()">Sign out</button></div>`;
     const d = B.data;
-    return `<h1>${esc(d.school.biz)}</h1><p class="mut">Bursar: ${esc(d.bursar.name)} · <a href="#bursar" onclick="bursarSignOut();return false">Sign out</a></p>${B.note ? `<div class="banner"><span>${esc(B.note)}</span></div>` : ''}${B.err ? `<div class="banner"><span>${esc(B.err)}</span></div>` : ''}
+    return `<h1>${esc(d.school.biz)}</h1><p class="mut">Bursar: ${esc(d.bursar.name)} · <a href="#feetrack">Fee tracking</a> · <a href="#bursar" onclick="bursarSignOut();return false">Sign out</a></p>${B.note ? `<div class="banner"><span>${esc(B.note)}</span></div>` : ''}${B.err ? `<div class="banner"><span>${esc(B.err)}</span></div>` : ''}
 <div class="bur-cards">${card('Collected today', money(d.totals.today))}${card('Total collected', money(d.totals.collected))}${card('Outstanding', money(d.totals.outstanding))}${card('Invoices', d.totals.invoices)}</div>${tabs()}<div class="bur-body">${body()}</div>`;
   };
 

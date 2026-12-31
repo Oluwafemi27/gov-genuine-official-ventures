@@ -64,11 +64,12 @@
       + '<label>Questions PDF or photo<input data-cbtfile="q" type="file" accept="application/pdf,image/jpeg,image/png,.pdf"></label>' + chosen('q')
       + '<label>Answers PDF or photo (optional)<input data-cbtfile="a" type="file" accept="application/pdf,image/jpeg,image/png,.pdf"></label>' + chosen('a')
       + '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn o" onclick="cbtPdfPreview()">Check PDF</button><button class="btn f" onclick="cbtPdfImport()">Create test from PDF</button></div>'
+      + picInput + '<label>Marks per question (optional), e.g. 1=2, 5=3<input oninput="cbtMarks(this.value)"></label>'
       + '<div id="cbtPdfOut" style="margin-top:10px">' + pdfHtml + '</div>');
 
     const typed = panel('2b. Or type questions',
       '<p class="mut">Leave an empty line between questions. Mark the right one with <b>Answer: B</b>. For true/false, write the question and then <b>Answer: True</b>.</p>'
-      + input('marks', 'Marks for each question', 'type="number" min="0.5" max="100" step="0.5"')
+      + picInput + input('marks', 'Marks for each question', 'type="number" min="0.5" max="100" step="0.5"')
       + '<label>Questions<textarea data-cbt="typed" rows="9" placeholder="What is 2 + 2?&#10;A. 3&#10;B. 4&#10;Answer: B&#10;&#10;The sun rises in the east.&#10;Answer: True">' + h(F.typed) + '</textarea></label>'
       + '<button class="btn f" onclick="cbtCreateQuestions()">Save questions</button>');
 
@@ -142,11 +143,25 @@
     const subject = needSubject();
     if (!F.typed.trim()) throw new Error('Type at least one question.');
     const questions = parseTyped(F.typed, Number(F.marks) || 1);
-    await post('/cbt/questions', { subject, classId: F.cls, questions });
-    F.typed = ''; await reload(); paint();
+    await post('/cbt/questions', { subject, classId: F.cls, questions: questions.map((q, i) => ({ ...q, imageRef: pics[i + 1] })) });
+    pics = {}; F.typed = ''; await reload(); paint();
     alertT(questions.length + (questions.length === 1 ? ' question' : ' questions') + ' saved. Now press <b>Create exam</b> in step 3.');
   });
 
+  let pics = {}, marksText = '';
+  window.cbtPics = async (input) => {
+    pics = {};
+    for (const f of input.files) {
+      const n = parseInt(f.name.match(/\d+/)?.[0] || '', 10); if (!n) continue;
+      const bmp = await createImageBitmap(f), k = Math.min(1, 800 / Math.max(bmp.width, bmp.height)), c = document.createElement('canvas');
+      c.width = bmp.width * k; c.height = bmp.height * k;
+      const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(bmp, 0, 0, c.width, c.height);
+      pics[n] = c.toDataURL('image/jpeg', 0.7);
+    }
+    alertT(Object.keys(pics).length + ' picture(s) attached to question numbers ' + (Object.keys(pics).join(', ') || 'none: name files 1.jpg, 2.jpg…'));
+  };
+  window.cbtMarks = (v) => { marksText = v; };
+  const picInput = '<label>Question pictures (optional). Name each file by its question number: 1.jpg, 4.png<input type="file" accept="image/*" multiple onchange="cbtPics(this)"></label>';
   const examFields = () => ({ classId: F.cls, subject: needSubject(), kind: F.kind, durationMin: Number(F.time) || 30, title: F.title.trim() || undefined, resultVisibility: F.show });
   const createExam = once(async () => {
     const questionIds = bank().filter((q) => !F.skip[q.id]).map((q) => q.id);
@@ -161,7 +176,7 @@
     const fields = examFields();
     if (!files.q) throw new Error('Choose the questions PDF.');
     if (files.q.size > 8e6 || (files.a && files.a.size > 8e6)) throw new Error('Each file must be under 8 MB.');
-    return { ...fields, questionsPdf: await fileB64(files.q), answersPdf: files.a ? await fileB64(files.a) : undefined, preview };
+    return { ...fields, questionsPdf: await fileB64(files.q), answersPdf: files.a ? await fileB64(files.a) : undefined, preview, pics, marksByNum: Object.fromEntries([...marksText.matchAll(/(\d+)\s*=\s*(\d+(?:\.\d+)?)/g)].map((m) => [m[1], Number(m[2])])) };
   }
   const pdfOut = (t) => { pdfHtml = t; const x = $('cbtPdfOut'); if (x) x.innerHTML = t; };
   const warn = (t) => '<p style="color:var(--red)">' + h(t) + '</p>';
@@ -339,7 +354,7 @@
     const q = st.attempt.questions || [];
     return '<h1>' + h(st.attempt.exam?.title || 'CBT exam') + '</h1>'
       + '<div class="banner" style="position:sticky;top:0;z-index:5"><b id="cbtClock">Time left: ' + clock() + '</b><span id="cbtCount">' + Object.keys(st.answers).length + ' of ' + q.length + ' answered</span></div><p class="mut" id="cbtSaveNote">' + h(st.note) + '</p>'
-      + q.map((x, i) => '<div class="box" style="padding:14px 16px;margin:12px 0"><div class="mut">Question ' + (i + 1) + ' · ' + x.marks + (x.marks === 1 ? ' mark' : ' marks') + '</div><p><b>' + h(x.text) + '</b></p>'
+      + q.map((x, i) => '<div class="box" style="padding:14px 16px;margin:12px 0"><div class="mut">Question ' + (i + 1) + ' · ' + x.marks + (x.marks === 1 ? ' mark' : ' marks') + '</div><p><b>' + h(x.text) + '</b></p>' + (x.imageRef ? '<img alt="Question picture" style="max-width:100%" src="' + h(x.imageRef) + '">' : '')
         + (x.options || []).map((o, j) => '<label style="display:flex;gap:10px;align-items:center;font-weight:400;padding:8px 0"><input type="radio" style="width:auto;flex:none;margin:0" name="q-' + h(x.id) + '" ' + (String(st.answers[x.id]) === String(j) ? 'checked' : '') + ' onchange="cbtAnswer(\'' + h(x.id) + '\',' + j + ')"><span>' + h(o) + '</span></label>').join('')
         + '<button class="btn o s" onclick="cbtToggleFlag(\'' + h(x.id) + '\',this)">' + (st.flags[x.id] ? '⚑ Flagged' : 'Flag to review') + '</button></div>').join('')
       + '<button class="btn f" onclick="cbtSubmit()">Submit CBT</button>';

@@ -194,6 +194,7 @@ const escapeHtml = (value: string): string =>
  * record.
  */
 export function banner(route: string): string {
+  if (route) return ''; // header cards removed
   const role = BANNER_ROUTES[route];
   if (!role) return '';
 

@@ -41,7 +41,7 @@ resolve to `/#login` by default; set `VITE_GOV_APP_URL` when the app lives on
 another origin.
 
 ```bash
-VITE_GOV_APP_URL=https://govhub.ng npm run build
+VITE_GOV_APP_URL=https://privateschools.tech npm run build
 ```
 
 ## Layout

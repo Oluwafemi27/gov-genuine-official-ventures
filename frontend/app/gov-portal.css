@@ -505,3 +505,6 @@ body:has(.sp-me) #foot a { padding: 4px 0; }
 @media (prefers-reduced-motion: reduce) {
   .sp *,#app .st-shell * { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
 }
+
+.sp-meta{display:flex;flex-wrap:wrap;gap:8px 16px}.sp-meta span{display:inline-flex;align-items:center;gap:6px;margin:0}
+.sp-meta~*{margin-top:10px}

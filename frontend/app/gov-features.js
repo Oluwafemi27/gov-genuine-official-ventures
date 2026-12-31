@@ -374,6 +374,7 @@ window.captureLocation = async function () {
         }
       } catch { /* Permissions API is optional; request location directly. */ }
     }
+    say('Turn on Location (GPS) on your phone, then tap Allow when the browser asks.');
     navigator.geolocation.getCurrentPosition((position) => {
       const { latitude: lat, longitude: lng, accuracy: acc } = position.coords;
       if (![lat, lng, acc].every(Number.isFinite) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
@@ -412,7 +413,7 @@ R.kyc = () => {
   if (verification.status === 'pending') return `<h1>Waiting for review</h1><p>GOV is checking your verification. You can add classes and teachers meanwhile. Publishing opens after approval.</p><a class="btn f" href="#dashboard">Continue</a>`;
   if (window.GOV_CONFIG?.diditEnabled) return `${stp(3)}<h1>Verify with Didit</h1>${verification.status === 'rejected' ? `<div class="banner"><span>Rejected: ${esc(verification.reason)}</span></div>` : ''}<p class="mut">Use your Nigerian NIN in Didit’s secure verification flow and complete its live face check. GOV does not ask you to upload a selfie or identity photo.</p><p class="mut" id="er"></p><button class="btn f" id="kycBtn" onclick="submitKyc()">Continue to Didit verification</button><button class="btn o f" onclick="skipKyc()">Skip for now</button>`;
   return `${stp(3)}<h1>Apply for GOV Verified</h1><p class="mut">A person at GOV reviews every application. Your documents are private.</p>${verification.status === 'rejected' ? `<div class="banner"><span>Rejected: ${esc(verification.reason)}</span></div>` : ''}
-  <label for="rc">CAC RC or Business Name number</label><input id="rc" placeholder="Registration number"><label for="cf">CAC certificate</label><input id="cf" type="file" accept="image/png,image/jpeg,image/webp,application/pdf"><label for="nin">Owner NIN or BVN</label><input id="nin" inputmode="numeric" maxlength="11" placeholder="11 digits"><label for="sf">Selfie</label><input id="sf" type="file" accept="image/png,image/jpeg,image/webp" capture="user">
+  <label for="rc">CAC RC or Business Name number</label><input id="rc" placeholder="Registration number"><label for="cf">CAC certificate</label><input id="cf" type="file" accept="image/png,image/jpeg,image/webp,application/pdf"><label for="nin">Owner NIN or BVN</label><input id="nin" inputmode="numeric" maxlength="11" placeholder="11 digits">
   <div class="box" style="margin-top:14px"><b>School location</b><p class="mut">Stand inside the school. Open GOV over HTTPS in your browser, allow precise device location, and capture an accurate pin (300 m or better). Add the school address or city in School details so the reviewer can compare it with the map.</p><button type="button" class="btn" onclick="captureLocation()">Capture device location</button><p id="locStatus" class="mut" role="status" aria-live="polite">${S.u.loc ? `Captured: ${S.u.loc.lat}, ${S.u.loc.lng} · ±${S.u.loc.acc || '?'} m · ${esc(S.u.addr || S.u.city || 'Add a school address or city before submitting')}` : 'Not captured. Location is requested only when you tap the button.'}</p><a href="#business">Check school address</a></div><p class="mut" id="er"></p>
   <button class="btn f" id="kycBtn" onclick="submitKyc()">Submit for review</button><button class="btn o f" onclick="skipKyc()">Skip for now</button>`;
 };
@@ -423,14 +424,14 @@ submitKyc = async function () {
     try { S.u.done = 1; dirty = true; await flush(); const session = await post('/didit/session', {}); location.href = session.url; return; }
     catch (e) { er(e.message || 'Didit verification could not be started.'); if ($('kycBtn')) $('kycBtn').disabled = false; return; }
   }
-  const rc = $('rc').value.trim(), nin = $('nin').value.trim(), cf = $('cf').files[0], sf = $('sf').files[0];
+  const rc = $('rc').value.trim(), nin = $('nin').value.trim(), cf = $('cf').files[0];
   if (!S.u.loc) return er('Record your school location first.');
-  if (!rc || !cf || !/^\d{11}$/.test(nin) || !sf) return er('Add your CAC number and certificate, an 11-digit NIN/BVN and a selfie.');
+  if (!rc || !cf || !/^\d{11}$/.test(nin)) return er('Add your CAC number and certificate, an 11-digit NIN/BVN .');
   $('kycBtn').disabled = true;
   try {
     S.u.done = 1; dirty = true; await flush();
-    const [certificate, selfie] = [await window.GOVBackend.upload(cf, { purpose: 'kyc' }), await window.GOVBackend.upload(sf, { purpose: 'kyc' })];
-    const r = await post('/verification', { rc, nin, certificate, selfie, loc: S.u.loc });
+    const certificate = await window.GOVBackend.upload(cf, { purpose: 'kyc' });
+    const r = await post('/verification', { rc, nin, certificate, loc: S.u.loc });
     ver = r.version; verification = r.verification; S.u.kyc = 'Pending'; draw(); alertT('Submitted. GOV will review your application.');
   } catch (e) { er(e.message); if ($('kycBtn')) $('kycBtn').disabled = false; }
 };
@@ -532,7 +533,7 @@ const stBusy = (id, on, label) => { const b = $(id); if (b) { b.disabled = on; i
 const stSay = (t) => { if ($('er')) { $('er').textContent = t; $('er').style.color = 'var(--red)'; } };
 R.student = () => {
   const here = stSchoolFromUrl();
-  if (!here) return `<main class="st-shell"><header class="st-header"><a href="#landing" class="st-back">‹ GOV home</a><span class="st-kicker">STUDENT PORTAL</span><h1>Your school portal</h1><p>Open the student portal link shared by your school to sign in to its secure portal.</p></header><section class="st-login"><div class="st-login-art"><span class="st-icon" aria-hidden="true">↗</span><h2>Your school, your records.</h2><p>Each school has a private portal for its students. Your link looks like <b>govhub.ng/?school=school-id#student</b>.</p></div><div class="st-login-form"><h2>School link required</h2><p class="mut">Ask your school office for the student portal link. This page does not search or switch between schools.</p></div></section></main>`;
+  if (!here) return `<main class="st-shell"><header class="st-header"><a href="#landing" class="st-back">‹ GOV home</a><span class="st-kicker">STUDENT PORTAL</span><h1>Your school portal</h1><p>Open the student portal link shared by your school to sign in to its secure portal.</p></header><section class="st-login"><div class="st-login-art"><span class="st-icon" aria-hidden="true">↗</span><h2>Your school, your records.</h2><p>Each school has a private portal for its students. Your link looks like <b>privateschools.tech/?school=school-id#student</b>.</p></div><div class="st-login-form"><h2>School link required</h2><p class="mut">Ask your school office for the student portal link. This page does not search or switch between schools.</p></div></section></main>`;
   setTimeout(stStart, 0);
   const u = S.u && S.u.biz ? S.u : null;
   return `<main class="st-shell"><header class="st-header">${u ? `<a href="#site" class="st-back">‹ ${esc(u.biz)} website</a>` : '<a href="#landing" class="st-back">‹ GOV home</a>'}<span class="st-kicker">STUDENT PORTAL</span><h1>${u ? esc(u.biz) : 'Your school portal'}</h1><p>Sign in with your full name and the parent phone number registered with your school.</p></header><div id="stBox"><div class="st-loading"><span class="st-spinner" aria-hidden="true"></span><span>Opening your secure portal…</span></div></div></main>`;
@@ -601,7 +602,8 @@ async function stFees() {
   try {
     const d = await post('/public/student/fees', { token: stSaved() });
     if (!d.invoices.length) { el.innerHTML = '<div class="st-empty"><span aria-hidden="true">₦</span><b>No fee statement yet</b><p>Your school invoices will appear here when they are issued.</p></div>'; return; }
-    el.innerHTML = d.invoices.map((i) => {
+    const sum = (k) => '₦' + d.invoices.reduce((n, i) => n + i[k], 0).toLocaleString('en-NG');
+    el.innerHTML = `<p><b>Total billed: ${sum('total')} · Paid: ${sum('paid')} · Balance: ${sum('remaining')}</b></p>` + d.invoices.map((i) => {
       const paidPct = i.total > 0 ? Math.min(100, Math.round(i.paid / i.total * 100)) : 0;
       return `<article class="st-invoice"><div class="st-invoice-head"><div><b>${esc(i.term)} · ${esc(i.session)}</b><span>${esc(i.className)}</span></div><span class="st-fee-status ${i.remaining ? 'has-balance' : 'is-paid'}">${i.remaining ? 'Balance due' : 'Paid'}</span></div><div class="st-fee-items">${i.items.map((x) => `<div><span>${esc(x.name)}</span><b>${stMoney(x.amount)}</b></div>`).join('')}</div><div class="st-fee-total"><span>Total invoice</span><b>${stMoney(i.total)}</b></div><div class="st-fee-progress"><div><span>Paid ${stMoney(i.paid)}</span><b>${i.remaining ? `Balance ${stMoney(i.remaining)}` : 'Fully paid'}</b></div><span class="st-progress-track"><i style="width:${paidPct}%"></i></span></div>${i.payments.length ? `<details class="st-payment-history"><summary>Payment history · ${i.payments.length}</summary>${i.payments.map((x) => `<div class="st-payment-row"><div><b>${stMoney(x.amount)}</b><span>${esc(x.method)}${x.receipt ? ` · ${esc(x.receipt)}` : ''}</span></div><time>${esc(String(x.date || '').slice(0, 10))}</time></div>`).join('')}</details>` : ''}${i.remaining && d.canPay ? `<div class="st-pay-action"><label for="stAmt-${esc(i.id)}">Amount to pay (₦)</label><div><input id="stAmt-${esc(i.id)}" type="number" min="100" max="${i.remaining}" value="${i.remaining}" inputmode="numeric"><button class="btn f" onclick="stPay('${esc(i.id)}')">Pay securely</button></div></div>` : i.remaining ? '<p class="st-muted">Online payment is not enabled for this school. Please pay at the school office.</p>' : ''}</article>`;
     }).join('') + '<div class="st-fee-footer"><span>Receipts update after the school confirms payment.</span><button class="btn o s" onclick="stPrint()">Print statement</button></div>';
