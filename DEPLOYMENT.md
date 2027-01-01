@@ -42,7 +42,8 @@ Scanned question papers and photos need the OpenOCR container in `ocr-service/` 
 - **Result templates:** Result design page, `Auto` uses the teal Junior sheet for Nursery to Primary 6 and the navy and gold Senior report for JSS and SS.
 
 ## 5. Known limits
-- The Bicep file has not been compiled here; the what-if in `deploy.sh` is your validation.
+- `infra/main.bicep` compiles with Bicep CLI 0.50.24, but still requires an Azure `what-if` and staging deployment in the target subscription.
+- `@sentry/node` 11.30.0 requires Node 20.19.0 or later in the Node 20 line; verify the Function App runtime patch meets that minimum.
 - Cosmos and storage keys live in Function App settings. Moving them to Key Vault references (or managed identity) is the next hardening step.
 - The WAF is Standard tier (custom rate rule only); managed rule sets need Premium.
 - `PRIVACY_PROCESS.md` and the DPIA are drafts and need legal review before launch.

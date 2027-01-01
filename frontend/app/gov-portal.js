@@ -57,7 +57,7 @@
     const tab = (id, icon, label) => `<button type="button" role="tab" id="spt-${id}" data-tab="${id}" aria-controls="spv-${id}" aria-selected="${id === 'Home'}" tabindex="${id === 'Home' ? '0' : '-1'}">${ic(icon)}<span>${label}</span></button>`;
     const stat = (label, value, unit) => `<div><span>${label}</span><b>${esc(value === 0 || value ? value : '—')}<em>${unit}</em></b></div>`;
     const info = (icon, tone, label, value) => `<div class="sp-info"><i class="${tone}">${ic(icon)}</i><span>${label}</span><b>${esc(value || '—')}</b></div>`;
-    const high = (icon, tone, label, key) => `<div class="sp-high"><i class="${tone}">${ic(icon)}</i><span>${label}<b>${esc(me[key] || '')}</b></span><button onclick="spEdit('${key}')">${me[key] ? 'Edit' : 'Add item'}</button></div>`;
+    const high = (icon, tone, label, key) => `<div class="sp-high"><i class="${tone}">${ic(icon)}</i><span>${label}<b>${esc(me[key] || 'Not recorded')}</b></span></div>`;
     const reports = results.map((r, i) => `<div class="sp-row"><div><b>${esc(r.term)} · ${esc(r.session)}</b><br><small>Average ${esc(r.average ?? '—')}% · Position ${esc(r.position)} of ${esc(r.size)}</small><p>${esc(r.comment || '')}</p></div><button class="sp-btn" onclick="stReport(${i})">View report</button></div>`).join('') || '<p>No published results yet.</p>';
     /* Faces are handled the way the rest of the product handles them: the
        school shows its own logo, the pupil shows their own picture or their
@@ -67,16 +67,16 @@
     box.innerHTML = `<div class="sp sp-me">
       <header class="sp-top"><button class="sp-round" aria-label="Back" onclick="spBack()">←</button><div class="sp-school">${schoolLogo}<div><h2>Student profile</h2><small>${esc(school.biz)}</small></div></div><button class="sp-btn" onclick="spShare()">${ic('share')}<span>Share</span></button></header>
       <header class="sp-hero">
-        <div class="sp-who"><div class="sp-photo"><span id="spAvatar">${ic('user')}</span><label aria-label="Add profile photo">${ic('pen')}<input type="file" accept="image/*" hidden onchange="spAddPhoto(this)"></label></div>
+        <div class="sp-who"><div class="sp-photo"><span id="spAvatar">${ic('user')}</span></div>
           <div><span class="st-kicker">Student portal</span><h1>${esc(s.name)}</h1><p><span class="sp-chip on">${ic('cap')}${esc(s.className)}</span>${s.admissionNo ? `<span class="sp-chip">${ic('user')}${esc(s.admissionNo)}</span>` : ''}${school.kyc === 'Verified' ? `<span class="sp-chip on">${ic('check')}Verified school</span>` : ''}</p>
           <p class="sp-meta"><span>${ic('pin')}${esc(me.state || 'State / LGA')}</span><span>${ic('cal')}${esc(me.dob || 'Date of Birth')}</span><span>${ic('flag')}Nigeria</span></p></div></div>
-        <div class="sp-actions"><button class="sp-btn f" onclick="spCV()">${ic('down')}<span>Download CV</span></button><details><summary aria-label="More">•••</summary><div><button onclick="spTab('Notices')">School notices</button><button onclick="stSignOut()">Sign out</button></div></details></div>
+        <div class="sp-actions"><button class="sp-btn f" onclick="spCV()">${ic('down')}<span>Download profile PDF</span></button><details><summary aria-label="More">•••</summary><div><button onclick="spTab('Notices')">School notices</button><button onclick="stSignOut()">Sign out</button></div></details></div>
       </header>
       <nav class="sp-tabs" role="tablist" aria-label="Portal sections" onkeydown="spTabKey(event)">${TABS.map((t) => tab(t[0], t[1], t[2])).join('')}</nav>
       ${view('Home', `<div id="stPayNote" role="status"></div>
         <div class="sp-stats">${stat('Current Average', last.average, ' / 100')}${stat('Attendance', last.attendance && last.daysOpen ? Math.round(last.attendance / last.daysOpen * 100) : '', ' %')}${stat('Subjects', subjects.length, '')}${stat('Position', last.position, ' / Class')}</div>
-      <section class="sp-card">${head('About Me', link(ic('pen') + ' Edit', "spEdit('about')"))}<p class="sp-bio">${esc(me.about || '')}</p><button class="sp-quote" onclick="spEdit('about')"><b>“</b>Add a short bio about the student — hobbies, interests, goals...</button></section>
-      <section class="sp-card">${head('Personal Information', link(ic('pen') + ' Edit', "spEdit('phone,email,address,guardian,state,dob')"))}<div class="sp-two">
+      <section class="sp-card">${head('About Me')}<p class="sp-bio">${esc(me.about || 'No profile note has been added by school staff.')}</p></section>
+      <section class="sp-card">${head('Personal Information')}<div class="sp-two">
         ${info('user', 'b', 'Full Name', s.name)}${info('phone', 'p', 'Phone Number', me.phone)}${info('mail', 'g', 'Email Address', me.email)}${info('pin', 'o', 'Home Address', me.address)}${info('users', 'r', 'Parent / Guardian', me.guardian)}${info('cal', 't', 'Date of Birth', me.dob)}</div></section>
       <section class="sp-card">${head('My record')}<div class="sp-two">${record.map((r) => info(r[0], r[1], r[2], r[3])).join('')}</div></section>
       <section class="sp-card">${head('Academic Highlights', link('View All ›', "spTab('Results')"))}${high('cup', 'b', 'Achievements', 'achievements')}${high('book', 'p', 'Favourite Subjects', 'favourite')}${high('leaf', 'g', 'Hobbies &amp; Interests', 'hobbies')}</section>
@@ -94,27 +94,48 @@
     if (active && active !== 'Home') return spTab('Home');
     location.hash = '#site';
   };
-  const NAMES = { about: 'About me', phone: 'Phone number', email: 'Email address', address: 'Home address', guardian: 'Parent / guardian name', state: 'State / LGA', dob: 'Date of birth', achievements: 'Achievements', favourite: 'Favourite subjects', hobbies: 'Hobbies and interests' };
-  window.spEdit = (keys) => {
-    const me = current.profile.about || {}, d = $('spDialog');
-    d.innerHTML = keys.split(',').map((k) => `<label>${NAMES[k]}${k === 'about' ? `<textarea data-k="${k}" rows="4" maxlength="500">${esc(me[k] || '')}</textarea>` : `<input data-k="${k}" type="${k === 'dob' ? 'date' : 'text'}" maxlength="200" value="${esc(me[k] || '')}">`}</label>`).join('') + '<p><small>Your school staff can see this.</small></p><p id="spSaved" role="status"></p><button class="sp-btn f" onclick="spSaveAbout()">Save</button> <button class="sp-btn" onclick="$(\'spDialog\').close()">Cancel</button>';
-    d.showModal();
-  };
-
   R.notices = () => {
     if (!(S.u && S.u.biz) || S.sess === 'teacher') return '<div class="sp"><p>Sign in as the school owner to edit notices.</p></div>';
-    return `<div class="sp"><a href="#classes">‹ Classes</a><h2>Notices and timetables</h2>${card('Notice for all students', `<textarea id="spNotice" rows="4" style="width:100%">${esc(S.u.notices || '')}</textarea>`)}${(S.classes || []).map((c, i) => card(esc(c.n) + ' timetable', `<textarea id="spTt${i}" rows="6" style="width:100%" placeholder="Monday: 8:00 Mathematics, 9:00 English">${esc(c.timetable || '')}</textarea>`)).join('')}<button class="sp-btn f" onclick="spPublish()">Publish to student portal</button></div>`;
+    return `<div class="sp"><a href="#classes">‹ Classes</a><h2>School notice for students</h2>${card('Notice for all students', `<textarea id="spNotice" rows="4" style="width:100%">${esc(S.u.notices || '')}</textarea>`)}<button class="sp-btn f" onclick="spPublish()">Publish notice</button></div>`;
   };
   window.spPublish = () => {
     S.u.notices = $('spNotice').value.trim();
-    S.classes.forEach((c, i) => { c.timetable = $('spTt' + i).value.trim(); });
     save(); alertT('Published to the student portal.');
   };
   const classes = R.classes;
-  if (classes) R.classes = () => '<p><a class="sp-btn" href="#notices">Edit notices and timetables</a></p>' + classes();
+  if (classes) R.classes = () => '<p><a class="sp-btn" href="#notices">Edit school notice</a></p>' + classes();
+
+  const classView = R.klass;
+  if (classView) R.klass = () => {
+    const html = classView();
+    const c = S.classes && S.classes[S.kc];
+    if (!c || !html.includes('<h2>Students (')) return html;
+    const file = c.timetable && typeof c.timetable === 'object' ? c.timetable : null;
+    const current = file ? `<p>Current timetable: <a href="${esc(file.url)}" target="_blank" rel="noopener">${esc(file.name || 'Open timetable')}</a></p>` : '<p>No timetable uploaded yet.</p>';
+    return html.replace('<h2>Students (', `<section class="sp-timetable-edit"><h2>Class timetable</h2><p>Upload the school-approved timetable as an image or PDF. The student portal displays this file as read-only.</p>${current}<label for="classTimetableFile">Upload or replace timetable</label><input id="classTimetableFile" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" onchange="govUploadTimetable(this)"></section><h2>Students (`);
+  };
+  window.govUploadTimetable = async (input) => {
+    const file = input.files && input.files[0], c = S.classes && S.classes[S.kc];
+    if (!file || !c) return;
+    if (!['application/pdf', 'image/jpeg', 'image/png', 'image/webp'].includes(file.type)) { alertT('Choose a PDF, JPG, PNG or WEBP timetable.'); input.value = ''; return; }
+    if (file.size > 10 * 1024 * 1024) { alertT('The timetable must be 10 MB or smaller.'); input.value = ''; return; }
+    try {
+      const uploaded = await window.GOVBackend.upload(file, { purpose: 'transcript', schoolId: S.u.schoolId, returnMeta: true });
+      c.timetable = { url: uploaded.url, name: file.name.slice(0, 120), type: file.type };
+      save();
+      if (!await window.flushGovChanges()) throw new Error('The timetable could not be saved. Check your connection and try again.');
+      alertT('Timetable uploaded and saved.');
+      draw();
+    } catch (e) { alertT(e.message || 'The timetable could not be uploaded.'); }
+    finally { input.value = ''; }
+  };
 
   let current;
   function timetable(text) {
+    if (text && typeof text === 'object' && typeof text.url === 'string') {
+      if (text.type === 'application/pdf') return card('Class timetable', `<p>${esc(text.name || 'School timetable')}</p><a class="sp-btn" href="${esc(text.url)}" target="_blank" rel="noopener">Open timetable PDF</a>`);
+      if (/^image\/(jpeg|png|webp)$/.test(text.type || '')) return card('Class timetable', `<p>${esc(text.name || 'School timetable')}</p><img class="sp-timetable-image" src="${esc(text.url)}" alt="Class timetable">`);
+    }
     const days = String(text || '').split('\n').filter((l) => l.trim());
     if (!days.length) return card('Class timetable', '<p>Your school has not added a timetable yet.</p>');
     return `<div class="sp-grid">${days.map((line) => { const m = line.match(/^\s*([A-Za-z]+)\s*:\s*(.*)$/); return card(m ? esc(m[1]) : 'Note', (m ? m[2] : line).split(',').map((x) => `<div class="sp-row">${esc(x.trim())}</div>`).join('')); }).join('')}</div>`;
@@ -129,25 +150,12 @@
     const note = $('spPhotoNote'); if (!note) return;
     try {
       const list = (await stApi(path, body)).photos; note.textContent = '';
-      const tiles = list.map((x) => `<div class="sp-tile">${x.status === 'approved' ? `<img src="${esc(x.data)}" alt="My photo">` : 'Waiting for review'}<button aria-label="Remove photo" onclick="spRemovePhoto('${esc(x.id)}')">×</button></div>`);
-      const add = (label) => `<label class="sp-tile">${label}<input type="file" accept="image/*" hidden onchange="spAddPhoto(this)"></label>`;
-      while (tiles.length < 3) tiles.push(add('Add Photo'));
-      $('spPhotos').innerHTML = tiles.map((t, i) => i < 3 ? t : t.replace('sp-tile', 'sp-tile sp-extra')).join('') + (list.length < 6 ? add('+<br>Add More') : '');
+      const tiles = list.map((x) => `<div class="sp-tile">${x.status === 'approved' ? `<img src="${esc(x.data)}" alt="Student photo">` : 'Photo awaiting school review'}</div>`);
+      while (tiles.length < 3) tiles.push('<div class="sp-tile">No photo</div>');
+      $('spPhotos').innerHTML = tiles.map((t, i) => i < 3 ? t : t.replace('sp-tile', 'sp-tile sp-extra')).join('');
       const face = list.find((x) => x.status === 'approved'); if (face) $('spAvatar').innerHTML = `<img src="${esc(face.data)}" alt="Student profile photo">`;
     } catch (e) { note.textContent = e.message; }
   }
-  window.spRemovePhoto = (id) => photos('photo-remove', { id });
-  window.spAddPhoto = async (input) => {
-    const file = input.files[0]; if (!file) return;
-    try {
-      const img = await createImageBitmap(file), scale = Math.min(1, 900 / Math.max(img.width, img.height)), c = document.createElement('canvas');
-      c.width = img.width * scale; c.height = img.height * scale;
-      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-      await photos('photo', { data: c.toDataURL('image/jpeg', 0.7) });
-    } catch { $('spPhotoNote').textContent = 'That file could not be read as a photo.'; }
-    input.value = '';
-  };
-
   async function review(body) {
     const el = $('spReview'); if (!el) return;
     try {
@@ -163,28 +171,28 @@
     review({ kind: b.dataset.kind, id: b.dataset.id, action: b.dataset.action });
   };
   R.review = () => { setTimeout(() => review(), 0); return '<div class="sp"><h2>Student content review</h2><div class="sp" id="spReview">Loading…</div></div>'; };
-  for (const name of ['classes', 'tdash']) { const view = R[name]; if (view) R[name] = () => '<p><a class="sp-btn" href="#review">Review student photos and profiles</a></p>' + view(); }
-
-  window.spSaveAbout = async () => {
-    const body = { ...(current.profile.about || {}) };
-    $('spDialog').querySelectorAll('[data-k]').forEach((el) => { body[el.dataset.k] = el.value; });
-    try {
-      current.profile.about = (await stApi('about', body)).about;
-      const activeTab = document.querySelector('.sp-view:not([hidden])')?.dataset.view || 'Home';
-      window.GOVPortalShow($('stBox'), current.profile, current.token);
-      spTab(activeTab);
-      setTimeout(() => window.stFees && stFees(), 0);
-    } catch (e) { $('spSaved').textContent = e.message; }
-  };
+  for (const name of ['classes', 'tdash']) { const view = R[name]; if (view) R[name] = () => '<p><a class="sp-btn" href="#review">Review student content</a></p>' + view(); }
   const cvLines = () => {
     const { student: s, school, about = {}, results = [] } = current.profile;
     return [['Name', s.name], ['School', school.biz], ['Class', s.className], ['About me', about.about], ['Hobbies and interests', about.hobbies], ['Favourite subjects', about.favourite]].filter((x) => x[1]).concat(results.map((r) => [`${r.term} ${r.session}`, `${r.className}, average ${r.average ?? '—'}%`]));
   };
-  window.spCV = () => {
-    const html = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>CV</title><body style="font:16px/1.5 sans-serif;max-width:700px;margin:32px auto;padding:0 16px"><h1>${esc(current.profile.student.name)}</h1>${cvLines().slice(1).map(([k, v]) => `<h3>${esc(k)}</h3><p style="white-space:pre-wrap">${esc(v)}</p>`).join('')}</body>`;
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([html], { type: 'text/html' })); a.download = 'student-cv.html'; a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  window.spCV = async () => {
+    if (!window.govExport) return alertT('PDF export is not available in this browser. Please try again on a current browser.');
+    const p = current.profile, s = p.student, me = p.about || {};
+    const lines = [
+      ['Full name', s.name], ['School', p.school.biz], ['Class', s.className], ['Class teacher', s.classTeacher],
+      ['Admission number', s.admissionNo], ['Date of birth', me.dob], ['Age', s.age], ['Sex', s.sex],
+      ['Registered parent phone', s.guardianPhone], ['State / LGA', me.state], ['Home address', me.address],
+      ['Parent / guardian', me.guardian], ['Email', me.email], ['Phone', me.phone], ['About', me.about],
+      ['Subjects', (p.courses.subjects || []).join(', ')],
+    ].filter(([, value]) => value);
+    const node = document.createElement('div');
+    node.style.cssText = 'position:fixed;left:-10000px;top:0;width:680px;padding:32px;background:#fff;color:#14201a;font:14px/1.5 Arial,sans-serif';
+    node.innerHTML = `<h1 style="font-size:25px;margin:0 0 4px">${esc(s.name)}</h1><p style="margin:0 0 18px">${esc(p.school.biz)} · Student profile</p><table style="width:100%;border-collapse:collapse">${lines.map(([label, value]) => `<tr><th style="width:32%;text-align:left;vertical-align:top;padding:8px;border-bottom:1px solid #d8e0db">${esc(label)}</th><td style="padding:8px;border-bottom:1px solid #d8e0db;white-space:pre-wrap">${esc(value)}</td></tr>`).join('')}</table><h2 style="margin:22px 0 8px">Published results</h2>${(p.results || []).map((r) => `<p style="border-bottom:1px solid #d8e0db;padding:8px 0;margin:0"><b>${esc(r.term)} · ${esc(r.session)}</b><br>${esc(r.className)} · Average ${esc(r.average ?? '—')}% · Position ${esc(r.position)} of ${esc(r.size)}</p>`).join('') || '<p>No published results.</p>'}`;
+    document.body.appendChild(node);
+    try { await window.govExport(node, 'student-profile', 'pdf'); }
+    catch (e) { alertT(e.message || 'The profile PDF could not be created.'); }
+    finally { node.remove(); }
   };
   window.spShare = async () => {
     const text = cvLines().slice(0, 6).map(([k, v]) => `${k}: ${v}`).join('\n');

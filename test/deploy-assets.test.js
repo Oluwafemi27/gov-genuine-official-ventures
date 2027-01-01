@@ -54,3 +54,11 @@ test('every workflow file is shaped like YAML', () => {
   assert.ok(files.length > 0, 'no workflow files found');
   for (const f of files) checkShape(fs.readFileSync(path.join(dir, f), 'utf8'), f);
 });
+
+test('Azure template enables static hosting and associates the typed WAF policy', () => {
+  const bicep = fs.readFileSync(path.join(root, 'infra', 'main.bicep'), 'utf8');
+  assert.match(bicep, /Microsoft\.Storage\/storageAccounts\/blobServices@2025-08-01/);
+  assert.match(bicep, /staticWebsite:\s*\{\s*enabled:\s*true/s);
+  assert.match(bicep, /type:\s*'WebApplicationFirewall'[\s\S]*wafPolicy:\s*\{\s*id:\s*wafPolicy\.id\s*\}[\s\S]*associations:/);
+  assert.doesNotMatch(bicep, /@secure\(\)\s*@secure\(\)/);
+});

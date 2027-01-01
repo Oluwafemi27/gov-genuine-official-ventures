@@ -7,7 +7,7 @@ const now = () => new Date().toISOString();
 const safeId = (v) => String(v || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 96);
 const fail = (status, error, code) => { throw Object.assign(new Error(error), { status, code, expose: true }); };
 const KYC = { approved: 'Verified', pending: 'Pending', rejected: 'Unverified', unverified: 'Unverified' };
-const TEACHER_FIELDS = ['parent', 'adm', 'age', 'sex', 'att', 'aff', 'skill', 'height', 'weight', 'sc', 'cm', 'bill', 'readiness', 'promoted'];
+const TEACHER_FIELDS = ['parent', 'adm', 'age', 'sex', 'att', 'aff', 'skill', 'height', 'weight', 'sc', 'cm', 'bill', 'readiness', 'promoted', 'timetable'];
 const sha = (v) => crypto.createHash('sha256').update(String(v)).digest('hex');
 
 function validateTeacherClass(data, current, submitting) {
@@ -15,6 +15,11 @@ function validateTeacherClass(data, current, submitting) {
   const names = data.stu.map((s) => pub.norm(s));
   if (new Set(names).size !== names.length) fail(400, 'A student name appears more than once in this class');
   const subjects = new Set(current.subs || []), scores = data.sc || {};
+  if (data.timetable && typeof data.timetable === 'object') {
+    let url;
+    try { url = new URL(data.timetable.url); } catch { fail(400, 'Upload a valid timetable file'); }
+    if (!['http:', 'https:'].includes(url.protocol) || !['application/pdf', 'image/jpeg', 'image/png', 'image/webp'].includes(data.timetable.type) || typeof data.timetable.name !== 'string' || data.timetable.name.length > 120) fail(400, 'Upload a valid timetable file');
+  }
   if (!scores || typeof scores !== 'object' || Array.isArray(scores)) fail(400, 'Scores must be a student score map');
   for (const [studentKey, subjectScores] of Object.entries(scores)) {
     if (!/^\d+$/.test(studentKey) || +studentKey >= data.stu.length || !subjectScores || typeof subjectScores !== 'object' || Array.isArray(subjectScores)) fail(400, 'Scores do not match the current class list');
@@ -89,6 +94,10 @@ function createService({ db, env, sms, blobs, didit, seo, pdfText, ocr, email, p
     if (!email || !message.to) return;
     try { await email(message); }
     catch (e) { console.error('transactional email failed', e.message); }
+  };
+  const sendOwnerEmail = async (record, subject, text) => {
+    const to = validEmail(record.state.u?.pmail);
+    if (to) await sendEmail({ to, subject, text: `${record.state.u?.biz || 'Your school'}\n\n${text}` });
   };
   const sendSchoolUpdate = async (record, text, actorId) => {
     const recipients = new Set();
@@ -194,6 +203,11 @@ function createService({ db, env, sms, blobs, didit, seo, pdfText, ocr, email, p
     let verification = mine?.verification;
     if (verification?.status === 'approved' && (old.u?.sig && state.u.sig !== old.u.sig || state.u.biz !== old.u?.biz)) verification = { ...verification, status: 'pending', reason: 'Name or signature changed', submittedAt: now() };
     enforce(state, old, verification?.status);
+    const classKey = (c) => `${c.n}|${c.term || ''}|${c.sess || ''}`;
+    const published = (state.classes || []).filter((c) => c.pub && !(old.classes || []).some((p) => classKey(p) === classKey(c) && p.pub));
+    for (const c of published) notify(state, `${c.n} results for ${c.term || state.u.term || 'this term'} ${c.sess || state.u.sess || ''} were published`, state.u.own || state.u.biz);
+    const knownPayments = new Set((old.fees?.payments || []).map((p) => p.id).filter(Boolean));
+    const newManualPayments = mine ? (state.fees?.payments || []).filter((p) => p.id && !knownPayments.has(p.id) && !p.voided && Number(p.amount) > 0) : [];
     state.u.kyc = KYC[verification?.status || 'unverified'];
     const addedStudents = countAddedStudents(old, state);
     const studentUpdate = addedStudents ? `${addedStudents} student${addedStudents === 1 ? '' : 's'} added to the school register` : '';
@@ -208,21 +222,27 @@ function createService({ db, env, sms, blobs, didit, seo, pdfText, ocr, email, p
     }
     if (seo && seoLib.fingerprint(record) !== seoLib.fingerprint(mine)) await syncSeo(record);
     if (studentUpdate) await sendSchoolUpdate(record, studentUpdate, user.sub);
+    for (const c of published) {
+      const update = `${c.n} results were published`;
+      await sendSchoolUpdate(record, update, user.sub);
+      await sendPublishedResultsSms(record, c);
+    }
+    for (const payment of newManualPayments) await sendPaymentSms(record, payment.student, payment.className, payment.amount, payment.receipt || payment.id);
     return view(record);
   });
 
   // Website content has its own route so editing it never competes with teachers saving results.
   // It touches only these fields, never the version check, classes, team or verification.
-  const SITE_TEXT = ['city', 'addr', 'mail', 'wa', 'tag', 'about', 'est', 'mission', 'vals', 'pmsg', 'prin', 'fac', 'adm', 'ann', 'hours', 'ig', 'fb', 'staff', 'req', 'fees', 'ev', 'news', 'testimonials', 'logo', 'cover', 'tpl', 'rt', 'rfee'];
+  const SITE_TEXT = ['city', 'addr', 'mail', 'wa', 'tag', 'about', 'est', 'mission', 'vals', 'pmsg', 'prin', 'fac', 'adm', 'ann', 'hours', 'ig', 'fb', 'staff', 'req', 'fees', 'ev', 'news', 'logo', 'cover', 'tpl', 'rt', 'rfee'];
   add('PUT', 'site', 'user', async ({ user, body }) => {
     const mine = await needOwned(user), patch = pub.clean(body.site && typeof body.site === 'object' && !Array.isArray(body.site) ? body.site : fail(400, 'Send the website fields to save'));
+    if ('testimonials' in patch || 'transcripts' in patch) fail(400, 'Testimonials and individual transcripts are private records. Use the GOV Verified records area instead of the public website.');
     for (const k of SITE_TEXT) if (patch[k] !== undefined && (typeof patch[k] !== 'string' || patch[k].length > 20000)) fail(400, `The ${k} field is not valid`);
     if (patch.gal !== undefined && (!Array.isArray(patch.gal) || patch.gal.length > 6 || patch.gal.some((g) => typeof g !== 'string'))) fail(400, 'The photo gallery is not valid');
-    if (patch.transcripts !== undefined && (!Array.isArray(patch.transcripts) || patch.transcripts.length > 50)) fail(400, 'The document list is not valid');
     if (patch.spic !== undefined && (!patch.spic || typeof patch.spic !== 'object' || Array.isArray(patch.spic))) fail(400, 'The staff photos are not valid');
     const { record, result } = await mutate(mine.id, (r) => {
       const u = r.state.u = r.state.u || {}, before = r.version;
-      for (const k of [...SITE_TEXT, 'gal', 'transcripts', 'spic']) if (patch[k] !== undefined) u[k] = patch[k];
+      for (const k of [...SITE_TEXT, 'gal', 'spic']) if (patch[k] !== undefined) u[k] = patch[k];
       if (patch.sitePublished !== undefined) u.sitePublished = patch.sitePublished === 1 ? 1 : 0;
       if (patch.indexable !== undefined) u.indexable = patch.indexable !== false;
       if (Buffer.byteLength(JSON.stringify(r.state)) > Number(env.MAX_STATE_BYTES || 1800000)) fail(413, 'This school record is too large. Remove older reports and try again.');
@@ -429,13 +449,14 @@ function createService({ db, env, sms, blobs, didit, seo, pdfText, ocr, email, p
     await db.upsert({ id: `verify_${code}`, type: 'verify', kind: 'cbt', schoolId: e.schoolId, examId: e.id, attemptId });
     return code;
   }
+  const redactStudent = (name) => String(name || '').trim().split(/\s+/).filter(Boolean).map((part) => `${part[0].toUpperCase()}.`).join(' ');
   async function cbtVerify(r, doc) {
     const e = await db.get(doc.examId);
     if (!e || e.schoolId !== r.id) return { valid: false };
     const rows = (await db.find({ type: 'cbt_attempt', examId: e.id })).filter((a) => a.status === 'submitted' && (!doc.attemptId || a.id === doc.attemptId));
     if (!rows.length) return { valid: false };
     return { valid: true, kind: 'cbt', verified: statusOf(r) === 'approved', school: r.state.u.biz, title: e.title, className: e.classId, subject: e.subject,
-      results: rows.map((a) => ({ student: a.student, score: a.score, maxScore: e.maxScore })).sort((a, b) => String(a.student).localeCompare(String(b.student))) };
+      student: doc.attemptId ? redactStudent(rows[0].student) : '', submittedAt: doc.attemptId ? rows[0].submittedAt || '' : '', resultCount: rows.length };
   }
 
   // QR codes: an unguessable reference that is always checked against the live record.
@@ -459,9 +480,7 @@ function createService({ db, env, sms, blobs, didit, seo, pdfText, ocr, email, p
     if (!m) return { valid: false };
     // Signed but not published, or since withdrawn: say so, and show no scores.
     if (!m.c.pub) return { valid: false, unpublished: true };
-    const scores = (m.c.sc || [])[m.k] || {}, subjects = (m.c.subs || []).map((name) => { const v = scores[name]; return { name, total: v && v[0] !== '' && v[1] !== '' ? (+v[0] || 0) + (+v[1] || 0) : null }; });
-    const done = subjects.filter((x) => x.total !== null);
-    return { valid: true, verified: statusOf(r) === 'approved', school: r.state.u.biz, student: m.s, ...describe(m.c, r.state), subjects, average: done.length ? Math.round(done.reduce((a, x) => a + x.total, 0) / done.length * 10) / 10 : null, signedOn: m.c.ad || '' };
+    return { valid: true, verified: statusOf(r) === 'approved', school: r.state.u.biz, student: redactStudent(m.s), ...describe(m.c, r.state), signedOn: m.c.ad || '' };
   });
 
   async function handleDiditWebhook(body) {
@@ -523,6 +542,36 @@ function createService({ db, env, sms, blobs, didit, seo, pdfText, ocr, email, p
   // The browser holds an encrypted, expiring token; it names no one in plain text and the profile is rebuilt from the school record on every request.
   const STUDENT_NOMATCH = 'We could not match those details to a student on this school’s register. Check the full name and the parent phone number the school has on file.';
   const phone10 = (v) => String(v || '').replace(/\D/g, '').slice(-10);
+  const parentPhone = (v) => {
+    const digits = String(v || '').replace(/\D/g, '');
+    const ten = digits.startsWith('234') && digits.length === 13 ? digits.slice(3) : digits.startsWith('0') && digits.length === 11 ? digits.slice(1) : '';
+    return /^\d{10}$/.test(ten) ? `234${ten}` : '';
+  };
+  const sendSmsNotice = async (recipients, text) => {
+    if (!sms) return;
+    await Promise.all([...new Set(recipients.filter(Boolean))].map(async (to) => {
+      try { await sms(to, text); }
+      catch (e) { console.error('parent SMS notification failed', e.message); }
+    }));
+  };
+  const sendPublishedResultsSms = async (record, c) => {
+    const recipients = new Map();
+    (c.stu || []).forEach((student, i) => {
+      const to = parentPhone((c.parent || {})[i]);
+      if (to) recipients.set(to, [...(recipients.get(to) || []), student]);
+    });
+    const origin = String(env.APP_ORIGIN || '').split(/[\s,]+/)[0].replace(/\/$/, '');
+    const link = origin ? ` ${origin}/?school=${encodeURIComponent(record.id)}#student` : '';
+    await Promise.all([...recipients].map(([to, students]) => sendSmsNotice([to],
+      `${record.state.u.biz}: results for ${students.join(', ').slice(0, 70)} (${c.n}, ${c.term || 'term'} ${c.sess || ''}) are published.${link}`)));
+  };
+  const sendPaymentSms = async (record, student, className, amount, receipt) => {
+    const students = [...(record.state.classes || []), ...(record.state.archives || [])]
+      .filter((c) => !className || c.n === className)
+      .filter((c) => (c.stu || []).some((name) => pub.norm(name) === pub.norm(student)));
+    const recipients = students.flatMap((c) => (c.stu || []).flatMap((name, i) => pub.norm(name) === pub.norm(student) ? [parentPhone((c.parent || {})[i])] : []));
+    await sendSmsNotice(recipients, `${record.state.u.biz}: payment of ₦${Number(amount).toLocaleString('en-NG')} for ${student} was recorded. Receipt ${receipt}.`);
+  };
   const studentToken = (sid, student, phone) => encrypt(JSON.stringify({ v: 1, sid, student: pub.norm(student), phone: phone10(phone), exp: Date.now() + 30 * 60000 }));
   const studentSession = async (body, ip) => {
     let d = null; try { d = JSON.parse(decrypt(String(body.token || ''))); } catch { /* tampered or not a token */ }
@@ -535,25 +584,8 @@ function createService({ db, env, sms, blobs, didit, seo, pdfText, ocr, email, p
   const aboutId = (who) => `about_${who.sid}_${mac(`about|${who.sid}|${who.student}|${who.phone}`).slice(0, 24)}`;
   const ABOUT = { about: 500, hobbies: 200, favourite: 200, achievements: 200, phone: 20, email: 100, address: 200, guardian: 100, state: 80, dob: 10 };
   const aboutOf = async (who) => { const d = await db.get(aboutId(who)); return Object.fromEntries(Object.keys(ABOUT).map((k) => [k, d?.[k] || ''])); };
-  add('POST', 'public/student/about', 'none', async ({ body, ip }) => {
-    const { who, matches } = await studentSession(body, ip), text = (v, n) => String(v || '').trim().slice(0, n);
-    await db.upsert({ id: aboutId(who), type: 'about', schoolId: who.sid, name: matches[0].s, className: matches[0].c.n, ...Object.fromEntries(Object.entries(ABOUT).map(([k, n]) => [k, text(body[k], n)])) });
-    return { about: await aboutOf(who) };
-  });
   const myPhotos = async (who) => (await db.find({ type: 'photo', schoolId: who.sid })).filter((x) => x.owner === aboutId(who)).map(({ id, data, status }) => ({ id, data, status }));
   add('POST', 'public/student/photos', 'none', async ({ body, ip }) => ({ photos: await myPhotos((await studentSession(body, ip)).who) }));
-  add('POST', 'public/student/photo', 'none', async ({ body, ip }) => {
-    const { who, matches } = await studentSession(body, ip), data = String(body.data || '');
-    if (data.length > 200000 || !/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(data)) fail(400, 'Choose a smaller JPEG photo.');
-    if ((await myPhotos(who)).length >= 6) fail(400, 'You can keep up to 6 photos. Remove one first.');
-    await db.upsert({ id: `photo_${crypto.randomUUID()}`, type: 'photo', schoolId: who.sid, owner: aboutId(who), name: matches[0].s, className: matches[0].c.n, data, status: 'pending' });
-    return { photos: await myPhotos(who) };
-  });
-  add('POST', 'public/student/photo-remove', 'none', async ({ body, ip }) => {
-    const { who } = await studentSession(body, ip);
-    if ((await myPhotos(who)).some((x) => x.id === body.id)) await db.remove(body.id);
-    return { photos: await myPhotos(who) };
-  });
   const reviewItems = async (user) => {
     const ctx = await cbtTeacher(user), classes = ctx.record.state.classes || [];
     const mine = (x) => ctx.owner || classes.some((c) => c.n === x.className && c.t === ctx.teacherIndex);
@@ -761,11 +793,13 @@ function createService({ db, env, sms, blobs, didit, seo, pdfText, ocr, email, p
       if (!key.size) fail(422, 'No answers were found in the answers PDF. Write them like "1. B   2. C   3. A".');
     }
     const { missing, invalid } = pdfq.applyAnswers(questions, key), problems = [];
+    const missingPictures = pictures.filter((num) => !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(body.pics?.[num] || '') || body.pics[num].length >= 200000);
     if (missing.length) problems.push(`No correct answer found for question ${missing.slice(0, 10).join(', ')}${missing.length > 10 ? ' and more' : ''}. Upload the answers PDF or write "Answer: B" under each question.`);
     if (invalid.length) problems.push(`The answer for question ${invalid.slice(0, 10).join(', ')} is not one of its options.`);
+    if (missingPictures.length) problems.push(`Question ${missingPictures.join(', ')} contains picture content. Attach each original question picture using a filename with that question number before creating the test.`);
     for (const q of questions) { const m = Number(body.marksByNum?.[q.num]); if (m >= 0.5 && m <= 100) q.marks = m; }
-    const preview = questions.map(({ num, text, options, answer, marks, type }) => ({ num, text, options, answer, marks, type }));
-    const notes = pictures.length ? [`Pictures were not imported. Check question ${pictures.join(', ')} and those after it: they may need a passage or poster that students must be given.`] : [];
+    const preview = questions.map(({ num, text, options, answer, marks, type }) => ({ num, text, options, answer, marks, type, picture: pictures.includes(num), imageRef: body.pics?.[num] || '' }));
+    const notes = missingPictures.length ? ['Image content cannot be extracted from the source PDF. Attach the matching question pictures by question number; questions with missing pictures cannot be imported.'] : [];
     if (body.preview) return { preview: true, questions: preview, skipped, problems, notes, totalMarks: preview.reduce((n, q) => n + q.marks, 0) };
     if (problems.length) fail(422, problems.join(' '));
     const made = await routes['POST cbt/questions'].fn({ user, body: { classId: body.classId, subject, topic: body.topic, questions: preview.map(({ num, text, options, answer, marks, type }) => ({ text, options, answer, marks, type, imageRef: body.pics?.[num] })) } });
@@ -907,6 +941,8 @@ function createService({ db, env, sms, blobs, didit, seo, pdfText, ocr, email, p
     const method = ['Transfer', 'Cash', 'POS'].includes(body.method) ? body.method : 'Transfer', date = /^\d{4}-\d{2}-\d{2}$/.test(String(body.date || '')) ? body.date : now().slice(0, 10);
     const n = (await db.find({ type: 'fee_payment', schoolId: r.id })).filter((p) => p.source === 'bursar').length + 1, receipt = `GOV/${new Date().getFullYear()}/B-${String(n).padStart(4, '0')}`, reference = `bur_${crypto.randomBytes(12).toString('hex')}`;
     await db.create({ id: `fee_payment_${safeId(reference)}`, type: 'fee_payment', source: 'bursar', reference, schoolId: r.id, invoiceId: inv.id, student: pub.norm(inv.student), amount: Math.round(amount * 100), status: 'paid', method, note: String(body.reference || '').trim().slice(0, 80), paidAt: `${date}T12:00:00.000Z`, recordedBy: b.name, receipt, createdAt: now() });
+    await sendPaymentSms(r, inv.student, inv.className, amount, receipt);
+    await sendOwnerEmail(r, 'Bursar payment recorded', `A fee payment for ${inv.student} was recorded by ${b.name}: ₦${amount.toLocaleString('en-NG')} · receipt ${receipt}.`);
     return { receipt, remaining: Math.round((inv.remaining - amount) * 100) / 100 };
   });
 
@@ -951,7 +987,11 @@ function createService({ db, env, sms, blobs, didit, seo, pdfText, ocr, email, p
     const p = await db.get(`fee_payment_${safeId(e.data?.reference)}`);
     if (p && p.type === 'fee_payment' && p.schoolId === r.id && p.status !== 'paid' && Number(e.data.amount) === p.amount && String(e.data.currency || 'NGN') === 'NGN') {
       const n = (await paidOnline(r)).length + 1;
-      await db.upsert({ ...p, status: 'paid', paidAt: now(), receipt: `GOV/${new Date().getFullYear()}/ON-${String(n).padStart(4, '0')}` });
+      const receipt = `GOV/${new Date().getFullYear()}/ON-${String(n).padStart(4, '0')}`;
+      await db.upsert({ ...p, status: 'paid', paidAt: now(), receipt });
+      const invoice = (r.state.fees?.invoices || []).find((i) => i.id === p.invoiceId);
+      await sendPaymentSms(r, p.student, invoice?.className, p.amount / 100, receipt);
+      await sendOwnerEmail(r, 'Online fee payment confirmed', `A Paystack fee payment for ${p.student} was confirmed: ₦${(p.amount / 100).toLocaleString('en-NG')} · receipt ${receipt}.`);
     }
     return 200;
   }

@@ -1,13 +1,18 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const pub = require('../api/public');
-const state = { u: { biz: 'Grace School', nin: '1', sig: 's', sess: '2026/27', sitePublished: 1 }, enq: [{ p: '0801' }], archives: [{ n: 'JSS 1', stu: ['Old Pupil'], parent: { 0: '08099999999' }, pub: 1 }],
+const state = { u: { biz: 'Grace School', nin: '1', sig: 's', sess: '2026/27', sitePublished: 1, testimonials: 'Legacy quote', transcripts: [{ url: 'https://files/private.pdf' }] }, enq: [{ p: '0801' }], archives: [{ n: 'JSS 1', stu: ['Old Pupil'], parent: { 0: '08099999999' }, pub: 1 }],
   classes: [{ n: 'JSS 1', pub: 1, term: 'First Term', subs: ['Maths'], stu: ['Amina Bello', 'Tobi A'], parent: { 0: '0803 123 4567', 1: '08055555555' }, sc: { 0: { Maths: ['30', '40'] }, 1: { Maths: ['40', '50'] } } }] };
 const q = { phone: '+2348031234567', student: ' amina  bello ', className: 'JSS 1', term: 'First Term', session: '2026/27' };
 
 test('public website leaks no names, phones or identity data', () => {
   const out = JSON.stringify(pub.publicSite(state));
   for (const secret of ['Amina', 'Old Pupil', '0803', '0809', '"nin"', '"sig"', 'enq', 'archives']) assert.ok(!out.includes(secret), secret);
+});
+test('public school pages do not expose legacy testimonial or transcript uploads', () => {
+  const out = JSON.stringify(pub.publicSite(state));
+  assert.ok(!out.includes('Legacy quote'));
+  assert.ok(!out.includes('private.pdf'));
 });
 test('school list only includes schools with published results', () => {
   assert.strictEqual(pub.directoryEntry('grace', state).name, 'Grace School');

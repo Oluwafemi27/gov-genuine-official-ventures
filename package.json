@@ -20,7 +20,7 @@
     "@azure/cosmos": "^4.2.0",
     "@azure/functions": "^4.5.0",
     "@azure/storage-blob": "^12.26.0",
-    "@sentry/node": "^11.28.0",
+    "@sentry/node": "11.30.0",
     "jose": "^6.1.0",
     "pdfjs-dist": "4.10.38"
   },
@@ -29,5 +29,8 @@
     "esbuild": "^0.28.2",
     "playwright": "^1.66.1",
     "typescript": "^5.7.2"
+  },
+  "overrides": {
+    "glob": "^15.0.14"
   }
 }

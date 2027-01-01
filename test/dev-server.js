@@ -33,8 +33,10 @@ http.createServer(async (req, res) => {
   const file = path.resolve(app, url.pathname.replace(/^\/+/, '') || 'index.html');
   // Like Azure static websites with 404-document=index.html.
   const relative = path.relative(app, file);
-  const allowed = relative === 'index.html' || /^gov-[a-z]+(?:-[a-z]+)*\.js$/i.test(relative) || /^vendor[\\/].+\.(?:js|woff2)$/i.test(relative);
+  const allowed = relative === 'index.html'
+    || /^gov-[a-z]+(?:-[a-z]+)*\.(?:js|css)$/i.test(relative)
+    || /^(?:vendor|media|icons)[\\/][a-z0-9._/-]+\.(?:js|css|woff2|svg|png|jpe?g|webp)$/i.test(relative);
   if (!file.startsWith(app + path.sep) || !allowed || !fs.existsSync(file) || !fs.statSync(file).isFile()) return res.writeHead(404, { 'content-type': 'text/html; charset=utf-8' }).end(fs.readFileSync(path.join(app, 'index.html')));
-  const contentType = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.woff2': 'font/woff2' }[path.extname(file)] || 'application/octet-stream';
+  const contentType = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp' }[path.extname(file)] || 'application/octet-stream';
   res.writeHead(200, { 'content-type': contentType }).end(fs.readFileSync(file));
 }).listen(4173, '127.0.0.1');

@@ -60,7 +60,7 @@
       + select('show', 'Students see their score', [['after-submit', 'Yes, after submitting'], ['hidden', 'No, I will share it']]));
 
     const pdf = panel('2a. Upload questions from PDF',
-      '<p class="mut">Number each question (1. 2. 3.) and put each option on its own line starting A. B. C. D. Add an answers PDF (for example <b>1. B&nbsp; 2. C</b>) or write <b>Answer: B</b> under each question.</p>'
+      '<p class="mut">Number each question (1. 2. 3.) and put each option on its own line starting A. B. C. D. Add an answers PDF (for example <b>1. B&nbsp; 2. C</b>) or write <b>Answer: B</b> under each question. Embedded PDF pictures must also be attached below as image files named with their question number (for example <b>4.jpg</b>).</p>'
       + '<label>Questions PDF or photo<input data-cbtfile="q" type="file" accept="application/pdf,image/jpeg,image/png,.pdf"></label>' + chosen('q')
       + '<label>Answers PDF or photo (optional)<input data-cbtfile="a" type="file" accept="application/pdf,image/jpeg,image/png,.pdf"></label>' + chosen('a')
       + '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn o" onclick="cbtPdfPreview()">Check PDF</button><button class="btn f" onclick="cbtPdfImport()">Create test from PDF</button></div>'
@@ -188,7 +188,7 @@
       const skipped = (x.notes || []).map(warn).join('') + (x.skipped || []).map((k) => '<p class="mut">Question ' + h(k.num) + ' not imported: ' + h(k.reason) + (k.text ? '<br>' + h(k.text) : '') + (k.answer ? '<br>Answer key: ' + h(k.answer) : '') + '</p>').join('');
       if (preview) {
         pdfOut('<p><b>' + x.questions.length + ' questions found</b> · ' + x.totalMarks + ' marks</p>' + (x.problems || []).map(warn).join('') + skipped
-          + x.questions.map((q) => '<div class="mut" style="margin:8px 0"><b>' + q.num + '. ' + h(q.text) + '</b><br>' + q.options.map((o, i) => (i === q.answer ? '✓ ' : '') + LETTERS[i] + '. ' + h(o)).join(' · ') + '</div>').join('')
+          + x.questions.map((q) => '<div class="mut" style="margin:8px 0"><b>' + q.num + '. ' + h(q.text) + '</b><br>' + q.options.map((o, i) => (i === q.answer ? '✓ ' : '') + LETTERS[i] + '. ' + h(o)).join(' · ') + (q.imageRef ? '<br><img alt="Question ' + h(q.num) + ' picture" style="max-width:240px;max-height:180px;object-fit:contain" src="' + h(q.imageRef) + '">' : q.picture ? '<br><b style="color:var(--red)">Picture required; attach a question image.</b>' : '') + '</div>').join('')
           + ((x.problems || []).length ? '' : '<p class="mut">Looks right? Press <b>Create test from PDF</b>.</p>'));
       } else {
         files = { q: null, a: null }; F.title = ''; await reload();

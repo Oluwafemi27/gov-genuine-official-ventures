@@ -78,7 +78,7 @@ function parseWrittenKey(text) {
 }
 
 function parseQuestions(text) {
-  if ((String(text).match(/question\s+\d{1,3}\s+of\s+\d{1,3}/gi) || []).length > 1) return parseBlocks(text);
+  if ((String(text).match(/question\s+\d{1,3}\s+of\s+\d{1,3}/gi) || []).length) return parseBlocks(text);
   const out = [], skipped = [];
   let cur = null, last = 0;
   const finish = () => {

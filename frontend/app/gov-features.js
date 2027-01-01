@@ -12,7 +12,7 @@ PUB.push('verify', 'privacy', 'terms');
 /* ---------- website fields ----------
    These are saved through PUT /site, which never needs the whole-record version, so editing the website cannot be
    rejected because a teacher or an invite changed the school at the same moment. Keep in step with SITE_TEXT in api/service.js. */
-const SITE_KEYS = ['city', 'addr', 'mail', 'wa', 'tag', 'about', 'est', 'mission', 'vals', 'pmsg', 'prin', 'fac', 'adm', 'ann', 'hours', 'ig', 'fb', 'staff', 'req', 'fees', 'ev', 'news', 'testimonials', 'logo', 'cover', 'tpl', 'rt', 'gal', 'transcripts', 'spic', 'sitePublished', 'indexable'];
+const SITE_KEYS = ['city', 'addr', 'mail', 'wa', 'tag', 'about', 'est', 'mission', 'vals', 'pmsg', 'prin', 'fac', 'adm', 'ann', 'hours', 'ig', 'fb', 'staff', 'req', 'fees', 'ev', 'news', 'logo', 'cover', 'tpl', 'rt', 'gal', 'spic', 'sitePublished', 'indexable'];
 const LOCAL_ONLY = ['kc', 'sess', 'as', 'isOwner', 'credentials', 'cur', 'fil', 'log', 'notifs'];
 let snap = null;
 function split() {
@@ -30,7 +30,7 @@ function sitePatch() {
   return patch;
 }
 // Typing in the website form is copied into the school record as you go, so Publish, Upload and redraws never lose it.
-const WEB_IDS = new Set(['wt', 'wb', 'wd', 'wp', 'we', 'we_', 'wm', 'wv', 'wpm', 'wf', 'wad', 'wan', 'wh_', 'wi', 'wfb', 'wtest', 'windex', 'wsf', 'wrq', 'wfe', 'wev', 'wnw']);
+const WEB_IDS = new Set(['wt', 'wb', 'wd', 'wp', 'we', 'we_', 'wm', 'wv', 'wpm', 'wf', 'wad', 'wan', 'wh_', 'wi', 'wfb', 'windex', 'wsf', 'wrq', 'wfe', 'wev', 'wnw']);
 let webTouched = false, webTimer = null;
 function captureWeb(schedule = true) {
   if (!webTouched || !$('wt') || role !== 'owner') return;
@@ -104,7 +104,18 @@ R.webed = () => {
     credentialsLoading = true;
     setTimeout(async () => { try { S.credentials = (await api('/credentials')).documents || []; credentialsLoaded = true; } catch (e) { if (e.status !== 404) console.warn(e); } finally { credentialsLoading = false; if (location.hash === '#webed') draw(); } }, 0);
   }
-  return baseWebed();
+  const page = document.createElement('template');
+  page.innerHTML = baseWebed();
+  const testimonialLabel = page.content.querySelector('label[for="wtest"]');
+  testimonialLabel?.remove();
+  page.content.querySelector('#wtest')?.remove();
+  const media = page.content.querySelector('#we-media');
+  const documents = [...(media?.querySelectorAll('h3') || [])].find((item) => item.textContent.trim() === 'School documents');
+  if (documents) {
+    const note = documents.nextElementSibling, list = note?.nextElementSibling;
+    documents.remove(); note?.remove(); list?.remove();
+  }
+  return page.innerHTML;
 };
 window.switchLookupType = function () {
   const kind = $('lookupType')?.value || 'result';
@@ -511,10 +522,10 @@ R.verify = () => {
     const el = $('verifyBox'); if (!el) return;
     try {
       const x = await api('/verify?code=' + encodeURIComponent(code));
-      if (x.valid && x.kind === 'cbt') { el.innerHTML = `<h1>✓ Genuine GOV CBT result</h1><p>${pill(x.verified ? 'Verified' : 'School not verified')}</p><p class="mut">Compare these details with the paper in your hand.</p><div class="box">${[['School', x.school], ['Test', x.title], ['Class', x.className], ['Subject', x.subject]].map(r => `<div class="row"><span>${r[0]}</span><b>${esc(r[1])}</b></div>`).join('')}</div><h2>Scores</h2><div class="box">${x.results.map(r => `<div class="row"><span>${esc(r.student)}</span><b>${r.score} / ${r.maxScore}</b></div>`).join('')}</div>`; return; }
+      if (x.valid && x.kind === 'cbt') { el.innerHTML = `<h1>✓ Genuine GOV CBT result</h1><p>${pill(x.verified ? 'Verified school' : 'School not verified')}</p><p class="mut">This confirms that the result record is current. Compare the printed score with the copy issued by the school; GOV does not expose marks on a public QR page.</p><div class="box">${[['School', x.school], ['Test', x.title], ['Class', x.className], ['Subject', x.subject], ['Student', x.student || 'Class result sheet'], ['Submitted', x.submittedAt || '—'], ['Submitted records', x.student ? '1' : x.resultCount]].map(r => `<div class="row"><span>${r[0]}</span><b>${esc(r[1])}</b></div>`).join('')}</div>`; return; }
       if (x.unpublished) { el.innerHTML = '<h1 style="color:var(--red)">Result not published</h1><p>GOV knows this code, but the school has not published the result or has withdrawn it. Do not treat it as confirmed. Ask the school.</p>'; return; }
       el.innerHTML = !x.valid ? `<h1 style="color:var(--red)">Not a valid GOV result</h1><p>This code does not match any published result. It may be forged, or the school withdrew it.</p>` :
-        `<h1>✓ Genuine GOV record</h1><p>${pill(x.verified ? 'Verified' : 'School not verified')}</p><p class="mut">Compare these details with the paper in your hand.</p><div class="box">${[['School', x.school], ['Student', x.student], ['Class', x.className], ['Term', x.term + ' ' + x.session], ['Signed', x.signedOn || '—'], ['Average', x.average === null ? '—' : x.average + '%']].map(r => `<div class="row"><span>${r[0]}</span><b>${esc(r[1])}</b></div>`).join('')}</div><h2>Scores</h2><div class="box">${x.subjects.map(s => `<div class="row"><span>${esc(s.name)}</span><b>${s.total === null ? '—' : s.total}</b></div>`).join('')}</div>`;
+        `<h1>✓ Genuine GOV record</h1><p>${pill(x.verified ? 'Verified school' : 'School not verified')}</p><p class="mut">This confirms that the result is currently published by the school. Compare the printed marks with the copy issued to the family; the public QR page does not expose scores.</p><div class="box">${[['School', x.school], ['Student', x.student], ['Class', x.className], ['Term', x.term + ' ' + x.session], ['Signed', x.signedOn || '—']].map(r => `<div class="row"><span>${r[0]}</span><b>${esc(r[1])}</b></div>`).join('')}</div>`;
     } catch (e) { el.innerHTML = `<p style="color:var(--red)">${msg(e)}</p><button class="btn" onclick="draw()">Try again</button>`; }
   }, 0);
   return '<div id="verifyBox"><p class="mut">Checking this result…</p></div>';

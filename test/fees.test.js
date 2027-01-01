@@ -9,14 +9,14 @@ const call = async (service, user, method, route, body = {}, query = {}) => {
   return { httpStatus: r.status, ...(r.body || {}) };
 };
 const KEY = 'sk_test_' + 'a'.repeat(30);
-async function setup(psOk = true) {
+async function setup(psOk = true, extra = {}) {
   const calls = [];
   const psFetch = async (url, opts) => {
     calls.push({ url, opts });
     if (url.endsWith('/balance')) return { ok: psOk, json: async () => ({}) };
     return { ok: true, json: async () => ({ status: true, data: { authorization_url: 'https://checkout.paystack.com/abc' } }) };
   };
-  const service = createService({ db: memoryDb(), env, blobs: {}, psFetch });
+  const service = createService({ db: memoryDb(), env, blobs: {}, psFetch, ...extra });
   const state = { u: { biz: 'Fee School', sess: '2026/27', term: 'First Term' }, team: [], classes: [{ n: 'JSS 1', term: 'First Term', sess: '2026/27', subs: ['Mathematics', 'English'], stu: ['Ada Obi', 'Bola Ade'], parent: { 0: '08031234567', 1: '08039999999' } }],
     fees: { structures: {}, bursars: [], invoices: [{ id: 'INV-1', student: 'Ada Obi', className: 'JSS 1', term: 'First Term', session: '2026/27', items: [{ name: 'Tuition', amount: 50000 }, { name: 'PTA', amount: 5000 }] }],
       payments: [{ id: 'PAY-1', invoiceId: 'INV-1', amount: 15000, method: 'Cash', date: '2026-09-10', receipt: 'GOV/2026/0001' }] } };
@@ -42,7 +42,7 @@ test('owner connects their own Paystack key; it is validated, never returned, an
 });
 
 test('parent pays from the student portal and the payment is recorded automatically', async () => {
-  const { service, calls, token } = await setup();
+  const sms = [], { service, calls, token } = await setup(true, { sms: async (to, text) => sms.push({ to, text }) });
   const before = await call(service, null, 'POST', 'public/student/fees', { token });
   assert.deepEqual([before.invoices[0].total, before.invoices[0].paid, before.invoices[0].remaining, before.canPay], [55000, 15000, 40000, false]);
   assert.equal((await call(service, null, 'POST', 'public/student/pay', { token, invoiceId: 'INV-1' })).httpStatus, 503);
@@ -60,11 +60,27 @@ test('parent pays from the student portal and the payment is recorded automatica
   assert.equal((await call(service, null, 'POST', 'public/student/fees', { token })).invoices[0].paid, 15000); // wrong amount ignored
   const sig = crypto.createHmac('sha512', KEY).update(raw).digest('hex');
   assert.equal(await service.schoolWebhook('fee-school', raw, sig), 200); assert.equal(await service.schoolWebhook('fee-school', raw, sig), 200); // idempotent
+  assert.equal(sms.length, 1);
+  assert.equal(sms[0].to, '2348031234567');
+  assert.match(sms[0].text, /payment of ₦20,000 .* was recorded/);
   const after = await call(service, null, 'POST', 'public/student/fees', { token });
   assert.deepEqual([after.invoices[0].paid, after.invoices[0].remaining, after.invoices[0].payments.length], [35000, 20000, 2]);
   assert.equal(after.invoices[0].payments.find((p) => p.method === 'Paystack').receipt, `GOV/${new Date().getFullYear()}/ON-0001`);
   const online = await call(service, 'owner', 'GET', 'fees/online'); assert.deepEqual([online.payments.length, online.payments[0].amount], [1, 20000]);
   assert.equal(await service.schoolWebhook('other-school', raw, sig), 404);
+});
+
+test('owner-recorded office payments notify the registered parent once', async () => {
+  const sms = [], { service, state, version } = await setup(true, { sms: async (to, text) => sms.push({ to, text }) });
+  state.fees.payments.push({ id: 'PAY-2', invoiceId: 'INV-1', student: 'Ada Obi', className: 'JSS 1', amount: 5000, method: 'Cash', receipt: 'GOV/2027/0002', date: '2027-01-01' });
+  const saved = await call(service, 'owner', 'PUT', 'state', { state, baseVersion: version });
+  assert.equal(saved.httpStatus, 200);
+  assert.equal(sms.length, 1);
+  assert.equal(sms[0].to, '2348031234567');
+  assert.match(sms[0].text, /₦5,000 .* recorded/);
+  const latest = await call(service, 'owner', 'GET', 'me'); latest.state.u.tag = 'Website update';
+  await call(service, 'owner', 'PUT', 'state', { state: latest.state, baseVersion: latest.version });
+  assert.equal(sms.length, 1);
 });
 
 test('student portal is scoped to one school and shows a full profile with courses', async () => {

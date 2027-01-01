@@ -216,3 +216,39 @@ body:has(.st-shell):not(:has(.sp-me)) .gb{display:none}
 .sp label{display:block;font-weight:600;font-size:13.5px;margin:14px 0 4px}
 .sp dialog input,.sp dialog textarea,.sp>section textarea,.sp input[type=search],.sp .sp-card textarea{box-sizing:border-box;width:100%;border:1px solid var(--l);border-radius:11px;padding:11px 12px;font:15px "Public Sans",system-ui;margin:4px 0 10px;background:var(--card,#fff);color:var(--ink,#14201A)}
 .sp .sp-photo label .sp-ic{stroke:currentColor}
+.sp-timetable-image{display:block;width:100%;height:auto;max-height:70vh;object-fit:contain;border:1px solid var(--l);border-radius:12px;background:#fff}
+.sp-timetable-edit{margin:18px 0;padding:16px;border:1px solid var(--l);border-radius:14px;background:#fff}
+.sp-timetable-edit p{color:var(--mut,#5F6E66);font-size:13px}
+
+/* Keep the school site's navigation and hero usable at tablet and phone widths. */
+@media(max-width:1020px){
+  .wnav .l,.wnav>.ws-btn{display:none!important}
+  .wnav .mb{display:inline-flex!important}
+  .wm.o{display:grid!important}
+}
+@media(min-width:1021px){
+  .wnav .l{display:inline-block}
+  .wnav .mb,.wm,.wm.o{display:none!important}
+}
+@media(max-width:759px){
+  .ws{width:100%;max-width:100%;padding:0 12px 40px}
+  .wnav{gap:6px;padding:8px 10px}
+  .wnav .wbr{flex:1;min-width:0}
+  .wnav b{min-width:0}
+  .whero{min-height:min(460px,72svh);border-radius:16px;margin-top:12px}
+  .whero .in{width:100%;min-width:0;padding:24px 18px}
+  .whero .hb .btn{flex:1 1 160px}
+  .wfe{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:-24px 6px 0}
+  .wfe a{padding:12px}
+}
+
+/* The fixed-width printable result sheet becomes a readable single-column page on phones. */
+@media(max-width:700px){
+  #app .rc-tpl{width:100%!important;max-width:100%!important;zoom:1!important;margin:8px 0 16px}
+  #app .rc-tpl.sr{min-height:0!important}
+  #app .rc-tpl .sr-in{padding:14px 12px}
+  #app .rc-tpl .sr-low,#app .rc-tpl .jr-main{grid-template-columns:minmax(0,1fr)!important}
+  #app .rc-tpl .gqr{justify-self:end}
+  #app .report-tools{display:flex;flex-wrap:wrap;gap:8px}
+  #app .report-tools .btn{flex:1 1 120px}
+}

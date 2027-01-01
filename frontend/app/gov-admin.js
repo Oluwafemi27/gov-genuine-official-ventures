@@ -157,6 +157,7 @@
       ['chart', 'Analytics', 'Website visits, fees and results', '#analytics'],
       ['school', 'Classes and results', `${plural(C.length, 'class', 'classes')}, ${plural(stu, 'student', 'students')}`, '#classes'],
       ['team', 'Teachers', `${joined} joined${T.length - joined ? `, ${T.length - joined} invited` : ''}`, '#team'],
+      ['money', 'Bursars', 'Invite and manage fee staff in Fees & payments', '#fees'],
       ['globe', 'Public website', u.sitePublished === 1 ? 'Published' : 'Draft, not public yet', '#webed'],
       ['grade', 'Website template', `${esc(u.tpl || 'Classic')}`, '#templates'],
       ['doc', 'Result design', `${esc(u.rt || 'Auto')} layout`, '#rdesign'],

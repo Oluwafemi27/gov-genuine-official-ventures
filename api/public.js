@@ -7,7 +7,7 @@ const clean = (v) => typeof v === 'string' ? v.replace(/</g, '‹').replace(/>/g
 const slugify = (s) => String(s || '').toLowerCase().replace(/&/g,' and ').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,40);
 const norm = (s) => String(s || '').trim().replace(/\s+/g, ' ').toLowerCase();
 const phoneKey = (s) => { const d = String(s || '').replace(/\D/g, ''); return d.length >= 10 ? d.slice(-10) : ''; };
-const SITE_FIELDS = ['schoolId', 'biz', 'city', 'addr', 'mail', 'wa', 'tag', 'about', 'est', 'mission', 'vals', 'pmsg', 'prin', 'fac', 'adm', 'ann', 'hours', 'ig', 'fb', 'staff', 'spic', 'req', 'fees', 'ev', 'news', 'gal', 'logo', 'cover', 'tpl', 'rt', 'rfee', 'term', 'sess', 'nxt', 'kyc', 'sitePublished', 'indexable', 'testimonials', 'transcripts'];
+const SITE_FIELDS = ['schoolId', 'biz', 'city', 'addr', 'mail', 'wa', 'tag', 'about', 'est', 'mission', 'vals', 'pmsg', 'prin', 'fac', 'adm', 'ann', 'hours', 'ig', 'fb', 'staff', 'spic', 'req', 'fees', 'ev', 'news', 'gal', 'logo', 'cover', 'tpl', 'rt', 'rfee', 'term', 'sess', 'nxt', 'kyc', 'sitePublished', 'indexable'];
 const REPORT_FIELDS = ['schoolId', 'biz', 'city', 'addr', 'wa', 'tag', 'logo', 'own', 'sig', 'stampImg', 'rt', 'term', 'sess', 'opened', 'nxt'];
 const pick = (o, keys) => Object.fromEntries(keys.filter((k) => o && o[k] !== undefined).map((k) => [k, o[k]]));
 const resultSets = (state) => [...(state.classes || []), ...(state.archives || [])].filter((c) => c && c.pub);
@@ -64,6 +64,14 @@ function studentMatches(state, { student, phone }) {
   return out;
 }
 const resultOrder = (a, b) => String(b.session).localeCompare(String(a.session)) || TERM_ORDER.indexOf(b.term) - TERM_ORDER.indexOf(a.term);
+const timetableOf = (value) => {
+  if (typeof value === 'string') return value.slice(0, 3000);
+  if (!value || typeof value !== 'object' || typeof value.url !== 'string') return '';
+  let url;
+  try { url = new URL(value.url); } catch { return ''; }
+  if (!['http:', 'https:'].includes(url.protocol) || !['application/pdf', 'image/jpeg', 'image/png', 'image/webp'].includes(value.type)) return '';
+  return { url: url.href, name: String(value.name || 'Class timetable').slice(0, 120), type: value.type };
+};
 function studentProfile(state, matches) {
   const u = state.u || {};
   const now = matches.find((m) => m.where === 'current') || matches[0];
@@ -79,7 +87,7 @@ function studentProfile(state, matches) {
   return clean({
     school: pick(u, REPORT_FIELDS),
     student: { name: now.s, className: c.n, term: termOf(c, u), session: sessOf(c, u), admissionNo: at('adm') || '', age: at('age') || '', sex: at('sex') || '', classTeacher: teacher, guardianPhone: maskPhone((c.parent || {})[k]), height: at('height') || '', weight: at('weight') || '', enrolled: now.where === 'current', currentPublished: !!c.pub },
-    courses: { className: c.n, term: termOf(c, u), session: sessOf(c, u), subjects: (c.subs || []).slice(), classTeacher: teacher, timetable: c.timetable || '', notices: u.notices || '' },
+    courses: { className: c.n, term: termOf(c, u), session: sessOf(c, u), subjects: (c.subs || []).slice(), classTeacher: teacher, timetable: timetableOf(c.timetable), notices: u.notices || '' },
     results,
   });
 }

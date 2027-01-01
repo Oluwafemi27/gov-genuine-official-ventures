@@ -13,7 +13,6 @@ param entraJwksUri string = ''
 param entraOwnerUserIds string = ''
 param firebaseProjectId string = ''
 @secure()
-@secure()
 param sentryDsn string = ''
 param sentryEnvironment string = 'production'
 param maxUploadBytes int = 10485760
@@ -63,16 +62,16 @@ resource storage 'Microsoft.Storage/storageAccounts@2023-05-01' = {
     allowBlobPublicAccess: true
     minimumTlsVersion: 'TLS1_2'
     supportsHttpsTrafficOnly: true
-    staticWebsite: { enabled: true, indexDocument: 'index.html', errorDocument404Path: 'index.html' }
   }
 }
 
 // Browsers upload straight to Blob Storage with a short-lived SAS, so CORS is required.
-resource blobService 'Microsoft.Storage/storageAccounts/blobServices@2023-05-01' = {
+resource blobService 'Microsoft.Storage/storageAccounts/blobServices@2025-08-01' = {
   parent: storage
   name: 'default'
   properties: {
     cors: { corsRules: [ { allowedOrigins: [ empty(appOrigin) ? '*' : appOrigin ], allowedMethods: [ 'PUT', 'GET', 'HEAD', 'OPTIONS' ], allowedHeaders: [ '*' ], exposedHeaders: [ '*' ], maxAgeInSeconds: 3600 } ] }
+    staticWebsite: { enabled: true, indexDocument: 'index.html', errorDocument404Path: 'index.html' }
   }
 }
 
@@ -328,8 +327,11 @@ resource wafPolicy 'Microsoft.Network/FrontDoorWebApplicationFirewallPolicies@20
 resource wafSecurityPolicy 'Microsoft.Cdn/profiles/securityPolicies@2024-02-01' = {
   name: '${cdnProfile.name}/waf'
   properties: {
-    parameters: { wafPolicy: { id: wafPolicy.id } }
-    associations: [{ domains: [{ id: cdnEndpoint.id }], patternsToMatch: ['/*'] }]
+    parameters: {
+      type: 'WebApplicationFirewall'
+      wafPolicy: { id: wafPolicy.id }
+      associations: [{ domains: [{ id: cdnEndpoint.id }], patternsToMatch: ['/*'] }]
+    }
   }
 }
 

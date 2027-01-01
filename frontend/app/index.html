@@ -1992,7 +1992,7 @@ async function govDraw(node){const w=node.offsetWidth,h=node.offsetHeight;const 
  await new Promise(r=>setTimeout(r,150));
  const scale=2,c=document.createElement("canvas");c.width=w*scale;c.height=h*scale;const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);return c}
 // Minimal PDF writer: A4 pages, one JPEG per page.
-function govPdf(canvas){const PW=595,PH=842,M=20,W=PW-2*M,H=PH-2*M;let k=W/canvas.width;if(canvas.height*k>H&&canvas.height*k<=H*1.35)k=H/canvas.height;
+function govPdf(canvas){const PW=595,PH=842,M=20,W=PW-2*M,H=PH-2*M;let k=W/canvas.width;if(canvas.height*k>H)k=H/canvas.height;
  const slice=Math.max(1,Math.floor(H/k+1)),pages=[];for(let y=0;y<canvas.height;y+=slice){const part=document.createElement("canvas");part.width=canvas.width;part.height=Math.min(slice,canvas.height-y);const x=part.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,part.width,part.height);x.drawImage(canvas,0,-y);pages.push({w:part.width,h:part.height,jpg:atob(part.toDataURL("image/jpeg",.92).split(",")[1])})}
  let out="%PDF-1.4\n";const at=[];const obj=(n,body)=>{at[n]=out.length;out+=n+" 0 obj\n"+body+"\nendobj\n"};
  obj(1,"<</Type/Catalog/Pages 2 0 R>>");obj(2,"<</Type/Pages/Count "+pages.length+"/Kids["+pages.map((_,i)=>(3+i*3)+" 0 R").join(" ")+"]>>");

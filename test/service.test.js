@@ -28,6 +28,17 @@ async function publish(call) {
   const me = await call('owner', 'GET', 'me'); Object.assign(me.state.classes[0], { st: 'Approved', pub: 1 });
   return call('owner', 'PUT', 'state', { state: me.state, baseVersion: me.version });
 }
+test('assigned teachers can publish an uploaded timetable, but cannot save an unsafe URL', async () => {
+  const { call } = await setup();
+  await join(call);
+  const me = await call('teach', 'GET', 'me'), klass = me.state.classes[0];
+  const timetable = { url: 'https://cdn.example/class-timetable.pdf', name: 'Class timetable.pdf', type: 'application/pdf' };
+  const saved = await call('teach', 'PUT', 'teacher', { baseVersion: me.version, class: { ...klass, timetable } });
+  assert.equal(saved.status, 200);
+  assert.deepStrictEqual((await call('owner', 'GET', 'me')).state.classes[0].timetable, timetable);
+  const unsafe = await call('teach', 'PUT', 'teacher', { baseVersion: saved.version, class: { ...saved.state.classes[0], timetable: { ...timetable, url: 'javascript:alert(1)' } } });
+  assert.equal(unsafe.status, 400);
+});
 
 test('website publish state is explicit, persisted, and respected by the public endpoint', async () => {
   const { call } = await setup();
@@ -42,6 +53,11 @@ test('website publish state is explicit, persisted, and respected by the public 
   saved = await call('owner', 'PUT', 'state', { state: owner.state, baseVersion: owner.version });
   assert.strictEqual(saved.state.u.sitePublished, 0);
   assert.strictEqual((await call(null, 'GET', 'public/school', {}, { schoolId: 'grace-school' })).state, null);
+});
+test('public website edits reject testimonials and individual transcripts', async () => {
+  const { call } = await setup();
+  assert.equal((await call('owner', 'PUT', 'site', { site: { testimonials: 'Unconsented quote' } })).status, 400);
+  assert.equal((await call('owner', 'PUT', 'site', { site: { transcripts: [{ url: 'https://files.test/student.pdf' }] } })).status, 400);
 });
 
 test('a school cannot verify or publish itself', async () => {
@@ -60,11 +76,23 @@ test('manual approval, then publish and verify by QR code', async () => {
   assert.strictEqual((await publish(call)).state.classes[0].pub, 1);
   const { codes } = await call('owner', 'POST', 'codes', { className: 'JSS 1' });
   const ok = await call(null, 'GET', 'verify', {}, { code: codes[0] });
-  assert.deepStrictEqual([ok.valid, ok.verified, ok.average], [true, true, 70]);
+  assert.deepStrictEqual([ok.valid, ok.verified, ok.student], [true, true, 'A. B.']);
+  assert.ok(!('average' in ok) && !('subjects' in ok), 'public QR verification must not disclose grades');
   assert.strictEqual((await call(null, 'GET', 'verify', {}, { code: 'f'.repeat(24) })).valid, false);
   const me = await call('owner', 'GET', 'me'); me.state.classes[0].pub = 0;
   await call('owner', 'PUT', 'state', { state: me.state, baseVersion: me.version });
   assert.strictEqual((await call(null, 'GET', 'verify', {}, { code: codes[0] })).valid, false);
+});
+test('publishing results sends one notice to each registered parent and does not resend on later saves', async () => {
+  const sms = [], { call } = await setup({ sms: async (to, text) => sms.push({ to, text }), env: { ...env, APP_ORIGIN: 'https://gov.example' } });
+  await join(call); await submit(call); await approve(call); await publish(call);
+  assert.equal(sms.length, 1);
+  assert.equal(sms[0].to, '2348031234567');
+  assert.match(sms[0].text, /results for Amina Bello .* are published/);
+  assert.match(sms[0].text, /https:\/\/gov\.example\/\?school=grace-school#student/);
+  const owner = await call('owner', 'GET', 'me'); owner.state.u.tag = 'A later website update';
+  await call('owner', 'PUT', 'state', { state: owner.state, baseVersion: owner.version });
+  assert.equal(sms.length, 1);
 });
 test('location verification rejects invalid, inaccurate, stale or missing evidence', async () => {
   const { call } = await setup();
@@ -202,7 +230,7 @@ test('parents need the SMS code when SMS is on', async () => {
   const q = { schoolId: 'grace-school', phone: '08031234567', student: 'Amina Bello', className: 'JSS 1', term: 'First Term', session: '2026/27' };
   assert.strictEqual((await call(null, 'POST', 'public/lookup', q)).status, 403);
   const { challenge } = await call(null, 'POST', 'public/otp', q);
-  const r = await call(null, 'POST', 'public/lookup', { ...q, challenge, code: texts[0].match(/\d{6}/)[0] });
+  const r = await call(null, 'POST', 'public/lookup', { ...q, challenge, code: texts.at(-1).match(/\d{6}/)[0] });
   assert.deepStrictEqual(r.class.stu, ['Amina Bello']);
   assert.ok(r.class.code);
 });
@@ -408,6 +436,14 @@ test('student portal: name + parent phone opens one student’s own profile and 
   assert.deepStrictEqual(rep.class.stu, ['Amina Bello']);
   assert.ok(rep.class.code);
 });
+test('student portal profile and photo writes are disabled; school staff retain dashboard editing', async () => {
+  const { call, db } = await setup();
+  const { token } = await call(null, 'POST', 'public/student/login', stQ);
+  assert.equal((await call(null, 'POST', 'public/student/about', { token, about: 'Self-edited' })).status, 404);
+  assert.equal((await call(null, 'POST', 'public/student/photo', { token, data: 'data:image/jpeg;base64,/9j/AAAA' })).status, 404);
+  assert.equal((await call(null, 'POST', 'public/student/photo-remove', { token, id: 'photo_test' })).status, 404);
+  assert.equal((await db.find({ type: 'about', schoolId: 'grace-school' })).length, 0);
+});
 test('student portal: wrong name, wrong phone, tampered or missing token are refused', async () => {
   const { call } = await setup();
   await join(call); await submit(call); await approve(call); await publish(call);
@@ -432,9 +468,11 @@ test('student portal: unpublished results stay hidden, enrolment details still s
 test('student portal: only the name and registered parent phone are needed when SMS is on', async () => {
   const texts = [], { call } = await setup({ sms: async (to, m) => texts.push(m) });
   await join(call); await submit(call); await approve(call); await publish(call);
+  const resultNoticeCount = texts.length;
+  assert.equal(resultNoticeCount, 1, 'publishing results notifies the registered parent');
   const ok = await call(null, 'POST', 'public/student/login', stQ);
   assert.strictEqual(ok.status, 200);
-  assert.equal(texts.length, 0, 'portal sign-in does not request an SMS code');
+  assert.equal(texts.length, resultNoticeCount, 'portal sign-in does not send an additional SMS');
   assert.equal((await call(null, 'POST', 'public/student/otp', stQ)).status, 404, 'student portal has no school-search or OTP step');
   const real = Date.now; Date.now = () => real() + 31 * 60000;
   try { assert.strictEqual((await call(null, 'POST', 'public/student/profile', { token: ok.token })).status, 401); } finally { Date.now = real; }

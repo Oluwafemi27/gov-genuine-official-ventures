@@ -44,7 +44,7 @@ const SUBS = ['English Language', 'Mathematics', 'Basic Science', 'Basic Technol
     await open(i, design);
     ok(label + ': two signature lines and a stamp line', (await o.locator('#app .gsign .gs-line').count()) === 3 && (await o.locator('#app .gsign img').count()) === 2);
     const url = await scans(label, await save(o, 'Download image', label + '.png')); first = first || url;
-    const pdf = await save(o, 'Download PDF', label + '.pdf'); ok(label + ': PDF is one page', /\/Count 1\//.test(fs.readFileSync(pdf, 'latin1')));
+    const pdf = await save(o, 'Download PDF', label + '.pdf'); ok(label + ': PDF is one page', /\/Type\/Pages\/Count 1\b/.test(fs.readFileSync(pdf, 'latin1')));
   }
   // Print: capture what the Print button sends to the printer.
   for (const [i, design, label] of [[0, 'Auto', 'print-senior15'], [1, 'Auto', 'print-junior15'], [2, 'Auto', 'print-senior9'], [0, 'Classic', 'print-classic']]) {

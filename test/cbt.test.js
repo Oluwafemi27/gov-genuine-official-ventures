@@ -117,3 +117,19 @@ test('scanned PDFs and photos use the OCR service when it is switched on', async
   const scan = await call(none.service, 'owner', 'POST', 'cbt/import', { classId: 'JSS 1', subject: 'Mathematics', questionsPdf: png });
   assert.equal(scan.httpStatus, 422); assert.match(scan.error, /not switched on/);
 });
+
+test('picture questions are identified, require an attachment, and retain the image in the created exam', async () => {
+  const questionText = '[[picture]]\nQuestion 1 of 1\nWhat is shown in the picture?\nA. A triangle\nB. A circle\nAnswer: A';
+  const { service } = await setup({ pdfText: async () => questionText });
+  const questionsPdf = Buffer.from('%PDF-1.4 picture question').toString('base64');
+  const preview = await call(service, 'owner', 'POST', 'cbt/import', { classId: 'JSS 1', subject: 'Mathematics', questionsPdf, preview: true });
+  assert.equal(preview.questions[0].picture, true);
+  assert.match(preview.problems[0], /Question 1 contains picture content/);
+  const noPicture = await call(service, 'owner', 'POST', 'cbt/import', { classId: 'JSS 1', subject: 'Mathematics', questionsPdf });
+  assert.equal(noPicture.httpStatus, 422);
+  const imageRef = 'data:image/jpeg;base64,/9j/AAAA';
+  const made = await call(service, 'owner', 'POST', 'cbt/import', { classId: 'JSS 1', subject: 'Mathematics', questionsPdf, pics: { 1: imageRef } });
+  assert.equal(made.httpStatus, 200);
+  const exam = await call(service, 'owner', 'GET', `cbt/exams/${made.exam.id}`);
+  assert.equal(exam.exam.questions[0].imageRef, imageRef);
+});
