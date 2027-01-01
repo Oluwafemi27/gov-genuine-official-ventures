@@ -12,5 +12,6 @@ dist/
 build/
 frontend/app/gov-role-theme.js
 frontend/app/gov-design-system.js
+frontend/app/gov-icons.js
 .vscode/
 .idea/

@@ -121,7 +121,15 @@ export interface BannerCopy {
   readonly sub: string;
 }
 
-export const BANNER_COPY: Record<RoleId, BannerCopy> = {
+/**
+ * The banner's own identity.
+ *
+ * Every role has one. The sign-in page has one of its own, because it is
+ * where somebody who is not yet signed in meets the product.
+ */
+export type BannerId = RoleId | 'account';
+
+export const BANNER_COPY: Record<BannerId, BannerCopy> = {
   owner: {
     kicker: 'School owner',
     title: 'Run the school, not the paperwork',
@@ -152,16 +160,24 @@ export const BANNER_COPY: Record<RoleId, BannerCopy> = {
     title: 'Find a verified GOV school',
     sub: 'Browse schools near you, or sign in to your account. Your shade is Forest Shadow.',
   },
+  account: {
+    kicker: 'GOV account',
+    title: 'Sign in to your school',
+    sub: 'Your results, your fees and your school website in one place. Your shade is Forest Shadow.',
+  },
 };
 
 /**
- * The routes that open with the role banner.
+ * The pages that open with the role banner.
  *
  * A role gets one signature page: its home. Every other page keeps the
  * lighter role treatment - the colour layer and the tinted rail - so the
  * banner stays an event rather than wallpaper.
+ *
+ * A school's own public website is not on this list: that page belongs to
+ * the school, and it carries its own masthead.
  */
-export const BANNER_ROUTES: Record<string, RoleId> = {
+export const BANNER_ROUTES: Record<string, BannerId> = {
   dashboard: 'owner',
   business: 'owner',
   kyc: 'owner',
@@ -173,8 +189,7 @@ export const BANNER_ROUTES: Record<string, RoleId> = {
   student: 'student',
   portal: 'parent',
   'school-result': 'parent',
-  login: 'visitor',
-  site: 'visitor',
+  login: 'account',
 };
 
 /** The legible foreground for a role's own shade. */
@@ -197,10 +212,12 @@ const escapeHtml = (value: string): string =>
  * record.
  */
 export function banner(route: string): string {
-  const role = BANNER_ROUTES[route];
-  if (!role) return '';
+  const id = BANNER_ROUTES[route];
+  if (!id) return '';
 
-  const copy = BANNER_COPY[role];
+  const copy = BANNER_COPY[id];
+  // The sign-in page belongs to the visitor: nobody is signed in there yet.
+  const role: RoleId = id === 'account' ? 'visitor' : id;
   const face = ROLE_FACES[role];
   const people = ROLE_COMMUNITY[role]
     .map(

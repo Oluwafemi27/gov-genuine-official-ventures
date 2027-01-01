@@ -4,39 +4,63 @@
   const stat = (label, value) => `<div class="sp-card"><small>${label}</small><b>${esc(value === 0 || value ? value : '—')}</b></div>`;
   const rows = (list) => list.map(([k, v]) => `<div class="sp-row"><small>${k}</small><span>${esc(v || 'Not recorded')}</span></div>`).join('');
 
-  window.spTab = (id) => document.querySelectorAll('.sp [data-tab]').forEach((el) => {
-    if (el.role === 'tab') el.setAttribute('aria-selected', el.dataset.tab === id);
-    else el.hidden = el.dataset.tab !== id;
-  });
-
-  const P = { user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 15-5 16 0"/>', mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>', pin: '<path d="M12 21s7-6 7-11a7 7 0 0 0-14 0c0 5 7 11 7 11z"/><circle cx="12" cy="10" r="2"/>', users: '<circle cx="9" cy="8" r="3"/><path d="M3 20c0-6 12-6 12 0M16 5a3 3 0 0 1 0 6m2 3c2 1 3 3 3 6"/>', phone: '<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/>', cal: '<rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 10h16M8 3v4m8-4v4"/>', cup: '<path d="M8 4h8v6a4 4 0 0 1-8 0zM8 6H4c0 4 2 5 4 5m8-5h4c0 4-2 5-4 5m-4 3v4m-4 2h8"/>', book: '<path d="M5 4h14v16H7a2 2 0 0 1-2-2zM9 8h6"/>', leaf: '<path d="M5 19C4 9 11 4 20 4c0 10-5 16-13 14l6-6"/>', doc: '<path d="M6 3h9l4 4v14H6zM9 11h7m-7 4h7"/>', cash: '<rect x="3" y="6" width="18" height="14" rx="2"/><path d="M15 13h6M5 6l11-3v3"/>', pen: '<path d="m4 20 1-4L16 5l3 3L8 19z"/>', down: '<path d="M12 4v11m-5-4 5 5 5-5M5 20h14"/>', share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m9 11 6-4m-6 6 6 4"/>', cap: '<path d="m2 9 10-5 10 5-10 5zM6 11v6c3 2 9 2 12 0v-6"/>', flag: '<path d="M5 21V4h12l-2 4 2 4H5"/>' };
+  const P = { user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 15-5 16 0"/>', mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>', pin: '<path d="M12 21s7-6 7-11a7 7 0 0 0-14 0c0 5 7 11 7 11z"/><circle cx="12" cy="10" r="2"/>', users: '<circle cx="9" cy="8" r="3"/><path d="M3 20c0-6 12-6 12 0M16 5a3 3 0 0 1 0 6m2 3c2 1 3 3 3 6"/>', phone: '<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/>', cal: '<rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 10h16M8 3v4m8-4v4"/>', cup: '<path d="M8 4h8v6a4 4 0 0 1-8 0zM8 6H4c0 4 2 5 4 5m8-5h4c0 4-2 5-4 5m-4 3v4m-4 2h8"/>', book: '<path d="M5 4h14v16H7a2 2 0 0 1-2-2zM9 8h6"/>', leaf: '<path d="M5 19C4 9 11 4 20 4c0 10-5 16-13 14l6-6"/>', doc: '<path d="M6 3h9l4 4v14H6zM9 11h7m-7 4h7"/>', cash: '<rect x="3" y="6" width="18" height="14" rx="2"/><path d="M15 13h6M5 6l11-3v3"/>', pen: '<path d="m4 20 1-4L16 5l3 3L8 19z"/>', down: '<path d="M12 4v11m-5-4 5 5 5-5M5 20h14"/>', share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m9 11 6-4m-6 6 6 4"/>', cap: '<path d="m2 9 10-5 10 5-10 5zM6 11v6c3 2 9 2 12 0v-6"/>', flag: '<path d="M5 21V4h12l-2 4 2 4H5"/>', home: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>', bell: '<path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>', grid: '<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/>', check: '<path d="M5 12l5 5 9-10"/>' };
   const ic = (n) => `<svg class="sp-ic" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
-  const head = (title, action) => `<div class="sp-head"><h3>${title}</h3>${action}</div>`;
+  const head = (title, action = '') => `<div class="sp-head"><h3>${title}</h3>${action}</div>`;
   const link = (label, fn) => `<button class="sp-link" onclick="${fn}">${label}</button>`;
+
+  /* The portal's six views. The tab strip and the panels are driven by the
+     same names, so a tab can never open a panel that is not there. */
+  const TABS = [['Home', 'home', 'Home'], ['Results', 'doc', 'Results'], ['Subjects', 'book', 'Subjects'], ['Timetable', 'cal', 'Timetable'], ['Notices', 'bell', 'Notices'], ['Fees', 'cash', 'Fees']];
+
+  /**
+   * Switches the portal to one view.
+   *
+   * The panels carry data-view and the buttons carry data-tab, so the strip and
+   * the panel it shows can never drift apart.
+   */
+  window.spTab = (id) => {
+    const root = document.querySelector('.sp');
+    if (!root) return;
+    root.querySelectorAll('[data-view]').forEach((el) => { el.hidden = el.dataset.view !== id; });
+    root.querySelectorAll('[role="tab"]').forEach((el) => {
+      const on = el.dataset.tab === id;
+      el.setAttribute('aria-selected', String(on));
+      el.setAttribute('tabindex', on ? '0' : '-1');
+    });
+  };
 
   window.GOVPortalShow = (box, stProfile, token) => {
     current = { profile: stProfile, token };
     const { student: s, school, results = [], courses = {} } = stProfile, me = stProfile.about || {}, last = results[0] || {}, subjects = courses.subjects || [];
-    const view = (id, html) => `<div class="sp-view" data-tab="${id}" ${id === 'Home' ? '' : 'hidden'}>${html}</div>`;
+    const view = (id, html) => `<div class="sp-view" data-view="${id}" id="spv-${id}" ${id === 'Home' ? '' : 'hidden'}>${html}</div>`;
+    const tab = (id, icon, label) => `<button role="tab" id="spt-${id}" data-tab="${id}" aria-controls="spv-${id}" aria-selected="${id === 'Home'}">${ic(icon)}<span>${label}</span></button>`;
     const stat = (label, value, unit) => `<div><span>${label}</span><b>${esc(value === 0 || value ? value : '—')}<em>${unit}</em></b></div>`;
     const info = (icon, tone, label, value) => `<div class="sp-info"><i class="${tone}">${ic(icon)}</i><span>${label}</span><b>${esc(value || '—')}</b></div>`;
     const high = (icon, tone, label, key) => `<div class="sp-high"><i class="${tone}">${ic(icon)}</i><span>${label}<b>${esc(me[key] || '')}</b></span><button onclick="spEdit('${key}')">${me[key] ? 'Edit' : 'Add item'}</button></div>`;
-    const quick = (icon, tone, label) => `<button onclick="spTab('${label}')"><i class="${tone}">${ic(icon)}</i>${label}</button>`;
     const reports = results.map((r, i) => `<div class="sp-row"><div><b>${esc(r.term)} · ${esc(r.session)}</b><br><small>Average ${esc(r.average ?? '—')}% · Position ${esc(r.position)} of ${esc(r.size)}</small><p>${esc(r.comment || '')}</p></div><button class="sp-btn" onclick="stReport(${i})">View report</button></div>`).join('') || '<p>No published results yet.</p>';
+    /* Faces are handled the way the rest of the product handles them: the
+       school shows its own logo, the pupil shows their own picture or their
+       initials. Nothing is borrowed from a stock library. */
+    const schoolLogo = school.logo ? `<img class="sp-school-logo" src="${esc(school.logo)}" alt="">` : `<span class="sp-school-logo" aria-hidden="true">${esc((school.biz || 'S')[0].toUpperCase())}</span>`;
+    const record = [['cap', 'b', 'Class', s.className], ['users', 'p', 'Class teacher', s.classTeacher], ['cal', 't', 'Term', [s.term, s.session].filter(Boolean).join(' · ')], ['user', 'g', 'Admission number', s.admissionNo], ['phone', 'o', 'Registered parent phone', s.guardianPhone]].filter((r) => r[3]);
     box.innerHTML = `<div class="sp sp-me">
-      <header class="sp-top"><button class="sp-round" aria-label="Back" onclick="spBack()">←</button><div><h2>Student Profile</h2><small>${esc(school.biz)}</small></div><button class="sp-btn" onclick="spShare()">${ic('share')} Share</button></header>
-      ${view('Home', `<div id="stPayNote" role="status"></div><section class="sp-card">
+      <header class="sp-top"><button class="sp-round" aria-label="Back" onclick="spBack()">←</button><div class="sp-school">${schoolLogo}<div><h2>Student profile</h2><small>${esc(school.biz)}</small></div></div><button class="sp-btn" onclick="spShare()">${ic('share')}<span>Share</span></button></header>
+      <header class="sp-hero">
         <div class="sp-who"><div class="sp-photo"><span id="spAvatar">${ic('user')}</span><label aria-label="Add profile photo">${ic('pen')}<input type="file" accept="image/*" hidden onchange="spAddPhoto(this)"></label></div>
-          <div><h1>${esc(s.name)}</h1><p><span class="sp-chip on">${ic('user')}${esc(s.className)}</span><span class="sp-chip">${ic('cap')}${esc(s.admissionNo || 'Student ID')}</span></p>
+          <div><span class="st-kicker">Student portal</span><h1>${esc(s.name)}</h1><p><span class="sp-chip on">${ic('cap')}${esc(s.className)}</span>${s.admissionNo ? `<span class="sp-chip">${ic('user')}${esc(s.admissionNo)}</span>` : ''}${school.kyc === 'Verified' ? `<span class="sp-chip on">${ic('check')}Verified school</span>` : ''}</p>
           <p class="sp-meta"><span>${ic('pin')}${esc(me.state || 'State / LGA')}</span><span>${ic('cal')}${esc(me.dob || 'Date of Birth')}</span><span>${ic('flag')}Nigeria</span></p></div></div>
-        <div class="sp-actions"><button class="sp-btn" onclick="spCV()">${ic('down')} Download CV</button><details><summary aria-label="More">•••</summary><div><button onclick="spTab('Notices')">School notices</button><button onclick="stSignOut()">Sign out</button></div></details></div>
-        <div class="sp-stats">${stat('Current Average', last.average, ' / 100')}${stat('Attendance', last.attendance && last.daysOpen ? Math.round(last.attendance / last.daysOpen * 100) : '', ' %')}${stat('Subjects', subjects.length, '')}${stat('Position', last.position, ' / Class')}</div></section>
+        <div class="sp-actions"><button class="sp-btn f" onclick="spCV()">${ic('down')}<span>Download CV</span></button><details><summary aria-label="More">•••</summary><div><button onclick="spTab('Notices')">School notices</button><button onclick="stSignOut()">Sign out</button></div></details></div>
+      </header>
+      <nav class="sp-tabs" role="tablist" aria-label="Portal sections">${TABS.map((t) => tab(t[0], t[1], t[2])).join('')}</nav>
+      ${view('Home', `<div id="stPayNote" role="status"></div>
+        <div class="sp-stats">${stat('Current Average', last.average, ' / 100')}${stat('Attendance', last.attendance && last.daysOpen ? Math.round(last.attendance / last.daysOpen * 100) : '', ' %')}${stat('Subjects', subjects.length, '')}${stat('Position', last.position, ' / Class')}</div>
       <section class="sp-card">${head('About Me', link(ic('pen') + ' Edit', "spEdit('about')"))}<p class="sp-bio">${esc(me.about || '')}</p><button class="sp-quote" onclick="spEdit('about')"><b>“</b>Add a short bio about the student — hobbies, interests, goals...</button></section>
       <section class="sp-card">${head('Personal Information', link(ic('pen') + ' Edit', "spEdit('phone,email,address,guardian,state,dob')"))}<div class="sp-two">
         ${info('user', 'b', 'Full Name', s.name)}${info('phone', 'p', 'Phone Number', me.phone)}${info('mail', 'g', 'Email Address', me.email)}${info('pin', 'o', 'Home Address', me.address)}${info('users', 'r', 'Parent / Guardian', me.guardian)}${info('cal', 't', 'Date of Birth', me.dob)}</div></section>
+      <section class="sp-card">${head('My record')}<div class="sp-two">${record.map((r) => info(r[0], r[1], r[2], r[3])).join('')}</div></section>
       <section class="sp-card">${head('Academic Highlights', link('View All ›', "spTab('Results')"))}${high('cup', 'b', 'Achievements', 'achievements')}${high('book', 'p', 'Favourite Subjects', 'favourite')}${high('leaf', 'g', 'Hobbies &amp; Interests', 'hobbies')}</section>
-      <section class="sp-card">${head('Photo Gallery', link('View All ›', "$('spPhotos').classList.toggle('all')"))}<p id="spPhotoNote" role="status"></p><div class="sp-gallery" id="spPhotos"></div></section>
-      <h3>Quick Links</h3><nav class="sp-quick">${quick('doc', 'b', 'Results')}${quick('book', 'p', 'Subjects')}${quick('cal', 'o', 'Timetable')}${quick('cash', 'g', 'Fees')}</nav>`)}
+      <section class="sp-card">${head('Photo Gallery', link('View All ›', "$('spPhotos').classList.toggle('all')"))}<p id="spPhotoNote" role="status"></p><div class="sp-gallery" id="spPhotos"></div></section>`)}
       ${view('Results', card('Results', reports) + '<div id="stReport" class="sp-scroll"></div>')}
       ${view('Subjects', card('My subjects', rows(subjects.map((n) => [esc(n), s.classTeacher || s.className]))))}
       ${view('Timetable', timetable(courses.timetable))}
@@ -45,17 +69,17 @@
       <dialog id="spDialog"></dialog></div>`;
     setTimeout(() => photos('photos'), 0);
   };
-  window.spBack = () => { if (document.querySelector('.sp-view[data-tab=Home]').hidden) spTab('Home'); else history.back(); };
+  window.spBack = () => { if (document.querySelector('.sp-view[data-view=Home]').hidden) spTab('Home'); else history.back(); };
   const NAMES = { about: 'About me', phone: 'Phone number', email: 'Email address', address: 'Home address', guardian: 'Parent / guardian name', state: 'State / LGA', dob: 'Date of birth', achievements: 'Achievements', favourite: 'Favourite subjects', hobbies: 'Hobbies and interests' };
   window.spEdit = (keys) => {
     const me = current.profile.about || {}, d = $('spDialog');
-    d.innerHTML = keys.split(',').map((k) => `<label>${NAMES[k]}${k === 'about' ? `<textarea data-k="${k}" rows="4" maxlength="500">${esc(me[k] || '')}</textarea>` : `<input data-k="${k}" type="${k === 'dob' ? 'date' : 'text'}" maxlength="200" value="${esc(me[k] || '')}">`}</label>`).join('') + '<p><small>Your school staff can see this.</small></p><p id="spSaved" role="status"></p><button class="sp-btn" onclick="spSaveAbout()">Save</button> <button class="sp-btn" onclick="$(\'spDialog\').close()">Cancel</button>';
+    d.innerHTML = keys.split(',').map((k) => `<label>${NAMES[k]}${k === 'about' ? `<textarea data-k="${k}" rows="4" maxlength="500">${esc(me[k] || '')}</textarea>` : `<input data-k="${k}" type="${k === 'dob' ? 'date' : 'text'}" maxlength="200" value="${esc(me[k] || '')}">`}</label>`).join('') + '<p><small>Your school staff can see this.</small></p><p id="spSaved" role="status"></p><button class="sp-btn f" onclick="spSaveAbout()">Save</button> <button class="sp-btn" onclick="$(\'spDialog\').close()">Cancel</button>';
     d.showModal();
   };
 
   R.notices = () => {
     if (!(S.u && S.u.biz) || S.sess === 'teacher') return '<div class="sp"><p>Sign in as the school owner to edit notices.</p></div>';
-    return `<div class="sp"><a href="#classes">‹ Classes</a><h2>Notices and timetables</h2>${card('Notice for all students', `<textarea id="spNotice" rows="4" style="width:100%">${esc(S.u.notices || '')}</textarea>`)}${(S.classes || []).map((c, i) => card(esc(c.n) + ' timetable', `<textarea id="spTt${i}" rows="6" style="width:100%" placeholder="Monday: 8:00 Mathematics, 9:00 English">${esc(c.timetable || '')}</textarea>`)).join('')}<button class="sp-btn" onclick="spPublish()">Publish to student portal</button></div>`;
+    return `<div class="sp"><a href="#classes">‹ Classes</a><h2>Notices and timetables</h2>${card('Notice for all students', `<textarea id="spNotice" rows="4" style="width:100%">${esc(S.u.notices || '')}</textarea>`)}${(S.classes || []).map((c, i) => card(esc(c.n) + ' timetable', `<textarea id="spTt${i}" rows="6" style="width:100%" placeholder="Monday: 8:00 Mathematics, 9:00 English">${esc(c.timetable || '')}</textarea>`)).join('')}<button class="sp-btn f" onclick="spPublish()">Publish to student portal</button></div>`;
   };
   window.spPublish = () => {
     S.u.notices = $('spNotice').value.trim();
