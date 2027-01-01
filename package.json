@@ -7,8 +7,10 @@
     "start": "func start",
     "build:app-theme": "esbuild frontend/app/role-theme.ts --bundle --format=iife --platform=browser --target=es2020 --outfile=frontend/app/gov-role-theme.js",
     "build:app-ui": "esbuild frontend/app/src/design-system.ts --bundle --format=iife --platform=browser --target=es2020 --outfile=frontend/app/gov-design-system.js",
+    "build:app-icons": "esbuild frontend/app/src/icon-registry.ts --bundle --format=iife --platform=browser --target=es2020 --outfile=frontend/app/gov-icons.js",
+    "icons": "node frontend/app/scripts/build-icons.mjs",
     "typecheck:app": "tsc --noEmit -p frontend/app/tsconfig.json",
-    "test": "npm run typecheck:app && npm run build:app-theme && npm run build:app-ui && node --check api/index.js && node --check frontend/app/gov-role-theme.js && node --check frontend/app/gov-design-system.js && node --check frontend/app/gov-frontend.js && node --check frontend/app/gov-features.js && node --check frontend/app/gov-ui.js && node --check frontend/app/gov-admin.js && node --check frontend/app/gov-cbt.js && node --check frontend/app/gov-templates.js && node --check frontend/app/gov-bursar.js && node --check frontend/app/gov-crm.js && node test/check-html.js && node --test test/*.test.js",
+    "test": "npm run typecheck:app && npm run build:app-theme && npm run build:app-ui && npm run build:app-icons && node --check api/index.js && node --check frontend/app/gov-role-theme.js && node --check frontend/app/gov-design-system.js && node --check frontend/app/gov-icons.js && node --check frontend/app/gov-frontend.js && node --check frontend/app/gov-features.js && node --check frontend/app/gov-ui.js && node --check frontend/app/gov-admin.js && node --check frontend/app/gov-cbt.js && node --check frontend/app/gov-templates.js && node --check frontend/app/gov-bursar.js && node --check frontend/app/gov-crm.js && node test/check-html.js && node --test test/*.test.js",
     "deploy": "func azure functionapp publish ${AZURE_FUNCTION_APP_NAME}"
   },
   "engines": {
