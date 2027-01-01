@@ -231,15 +231,37 @@ body:has(.st-shell):not(:has(.sp-me)) .gb{display:none}
   .wnav .mb,.wm,.wm.o{display:none!important}
 }
 @media(max-width:759px){
-  .ws{width:100%;max-width:100%;padding:0 12px 40px}
+  body:has(.ws) main,body:has(.st-shell) main{box-sizing:border-box;width:100%!important;max-width:none!important;margin:0!important;padding:0!important}
+  body:has(.ws) #app,body:has(.st-shell) #app{box-sizing:border-box;width:100%;max-width:none;padding:0}
+  .st-shell{box-sizing:border-box;width:100%;max-width:100%;padding:8px 8px 32px}
+  .st-shell:has(.sp-me){padding-bottom:32px}
+  .ws{box-sizing:border-box;width:100%;max-width:100%;padding:0 12px 40px}
+  .ws-Minimal{padding-right:12px;padding-left:12px}
   .wnav{gap:6px;padding:8px 10px}
   .wnav .wbr{flex:1;min-width:0}
   .wnav b{min-width:0}
+  .wnav .wn{min-width:0;overflow:hidden;text-overflow:ellipsis}
+  .sp{box-sizing:border-box;width:100%;max-width:1200px}
+  .sp-top{grid-template-columns:auto minmax(0,1fr) auto;gap:6px}
+  .sp-school{gap:8px}
+  .sp-school>div{min-width:0}
+  .sp-school h2,.sp-school small{overflow-wrap:anywhere}
+  .sp-hero{gap:14px;padding:14px}
+  .sp-who{align-items:flex-start;gap:12px}
+  .sp-who p{gap:6px}
+  .sp-card,.sp-quick button{padding:14px}
+  .sp-tabs{position:static;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px}
+  .sp-tabs button{min-width:0;gap:5px;padding:8px 4px;font-size:12px}
+  .sp-tabs button span{overflow-wrap:anywhere}
+  .sp-actions>.sp-btn{flex:1 1 100%}
   .whero{min-height:min(460px,72svh);border-radius:16px;margin-top:12px}
   .whero .in{width:100%;min-width:0;padding:24px 18px}
   .whero .hb .btn{flex:1 1 160px}
   .wfe{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:-24px 6px 0}
   .wfe a{padding:12px}
+}
+@media(max-width:360px){
+  .wfe{grid-template-columns:minmax(0,1fr);margin:-18px 0 0}
 }
 
 /* The fixed-width printable result sheet becomes a readable single-column page on phones. */

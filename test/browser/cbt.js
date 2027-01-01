@@ -139,7 +139,18 @@ const problems = [];
   await portal.setViewportSize({ width: 1280, height: 900 });
   ok('student dashboard fits desktop without horizontal overflow', await portal.locator('.sp').isVisible() && await portal.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await portal.setViewportSize({ width: 390, height: 844 });
-  ok('student dashboard fits mobile without horizontal overflow', await portal.locator('.sp').isVisible() && await portal.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  const studentMobile = await portal.evaluate(() => {
+    const box = document.querySelector('.sp').getBoundingClientRect();
+    return document.documentElement.scrollWidth <= innerWidth && box.left <= 10 && box.right >= innerWidth - 10;
+  });
+  ok('student dashboard uses the available mobile width without overflow', await portal.locator('.sp').isVisible() && studentMobile);
+  await portal.setViewportSize({ width: 320, height: 700 });
+  const studentNarrow = await portal.evaluate(() => {
+    const box = document.querySelector('.sp').getBoundingClientRect();
+    const tabs = document.querySelector('.sp-tabs').getBoundingClientRect();
+    return document.documentElement.scrollWidth <= innerWidth && box.left <= 10 && box.right >= innerWidth - 10 && tabs.width >= innerWidth - 20;
+  });
+  ok('student portal and tab navigation fit narrow phones', studentNarrow);
   await portal.context().close();
   const delayedSite = await page(null, '?school=ui-school#site', { publicDelay: 700, wait: 100 });
   ok('school preview shows a loading state during the fetch', /Loading school website/.test(await delayedSite.innerText('#app')) && !/isn’t available yet/.test(await delayedSite.innerText('#app')));
@@ -161,6 +172,15 @@ const problems = [];
     const before = problems.length, q = await page(null, where);
     ok('public ' + where, problems.length === before && (await q.innerText('#app')).length > 50, problems.slice(before).join(' | ')); await q.context().close();
   }
+  const mobileSite = await page(null, '?school=ui-school#site');
+  await mobileSite.setViewportSize({ width: 320, height: 700 });
+  const siteMobile = await mobileSite.evaluate(() => {
+    const site = document.querySelector('.ws').getBoundingClientRect();
+    const nav = document.querySelector('.wnav').getBoundingClientRect();
+    return document.documentElement.scrollWidth <= innerWidth && site.left <= 10 && site.right >= innerWidth - 10 && nav.left >= 0 && nav.right <= innerWidth;
+  });
+  ok('public school website header and content use the narrow mobile viewport', siteMobile);
+  await mobileSite.context().close();
   // A school address without the trailing slash is served by the 404 document: the app must still load.
   const before = problems.length, q = await page(null); q.expectErrors = true; // the address itself answers 404
   const bad = []; q.on('response', (x) => { if (x.status() >= 400 && x.url().includes('.js')) bad.push(x.url()); });
