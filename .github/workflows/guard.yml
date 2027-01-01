@@ -1,0 +1,19 @@
+name: Workflow guard
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions: { contents: read }
+jobs:
+  shape:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      # A workflow file that GitHub cannot parse never runs, so the deploy
+      # fails without a single step showing why. This checks the shape of
+      # every workflow file before that can happen.
+      - name: Check the workflow files
+        run: node --test test/deploy-assets.test.js
