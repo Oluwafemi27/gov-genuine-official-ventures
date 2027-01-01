@@ -9,7 +9,9 @@ let failed = 0, passed = 0; const ok = (name, cond, extra = '') => { cond ? pass
 const problems = [];
 (async () => {
   const cls = (n, subs, stu) => ({ n, term: 'First Term', sess: '2026/27', subs, stu, parent: { 0: '08031234567', 1: '08039999999' }, sc: {}, st: 'Scoring', pub: 0 });
-  const state = { u: { biz: 'UI School', sess: '2026/27', term: 'First Term', own: 'Daniel Oke', done: 1, sitePublished: 1 }, team: [], notifs: [], log: [], classes: [cls('JSS 1', ['Mathematics', 'English Language'], ['Ada Obi', 'Bola Ade', 'Chidi Eze']), cls('JSS 2', ['Basic Science'], ['Dayo Ola'])] };
+  const firstClass = cls('JSS 1', ['Mathematics', 'English Language'], ['Ada Obi', 'Bola Ade', 'Chidi Eze']);
+  firstClass.timetable = { url: 'https://cdn.example/timetable.pdf', name: 'JSS 1 timetable.pdf', type: 'application/pdf' };
+  const state = { u: { biz: 'UI School', sess: '2026/27', term: 'First Term', own: 'Daniel Oke', done: 1, sitePublished: 1, notices: 'School opens at 8:00 AM.' }, team: [], notifs: [], log: [], classes: [firstClass, cls('JSS 2', ['Basic Science'], ['Dayo Ola'])] };
   const report = cls('JSS 3', ['Mathematics'], ['Ada Obi']); Object.assign(report, { st: 'Approved', pub: 1, sc: { 0: { Mathematics: ['30', '40'] } } }); state.classes.push(report);
   ok('school seeded', (await api('PUT', 'state', { state }, 'owner')).version);
   const browser = await chromium.launch({ args: process.env.NO_SANDBOX ? ['--no-sandbox'] : [] });
@@ -112,6 +114,9 @@ const problems = [];
   const k = await page('teach', '#cbt'); await k.locator('select[data-cbt=cls]').waitFor();
   ok('teacher sees only their class and exams', (await k.locator('select[data-cbt=cls] option').allInnerTexts()).join() === 'JSS 2' && /No exams yet/.test(await k.innerText('#cbtRoot')));
   await k.fill('textarea[data-cbt=typed]', 'Water boils at 100 degrees Celsius.\nAnswer: True'); await k.click('text=Save questions'); await k.waitForSelector('text=1 question saved'); ok('teacher saves a question', true);
+  await k.evaluate(() => go('klass'));
+  await k.locator('#classTimetableFile').waitFor();
+  ok('teacher class page exposes image/PDF timetable upload', (await k.locator('#classTimetableFile').getAttribute('accept')).includes('application/pdf'));
 
   /* student result downloads: GOV approves the school, then the owner publishes the signed class */
   await api('POST', 'platform/verify', { schoolId: 'ui-school', decision: 'approved' }, 'boss');
@@ -136,6 +141,13 @@ const problems = [];
   await portal.fill('#stName', 'Ada Obi'); await portal.fill('#stPhone', '08031234567'); await portal.click('button[type=submit]');
   await portal.getByRole('heading', { name: 'Student profile' }).waitFor();
   ok('student signs in with name and registered parent phone', (await portal.locator('.sp h1').innerText()) === 'Ada Obi' && (await portal.locator('.sp-tabs [role=tab]').count()) === 6);
+  for (const [tab, marker] of [['Results', 'View report'], ['Subjects', 'Mathematics'], ['Timetable', 'Open timetable PDF'], ['Notices', 'School opens at 8:00 AM.'], ['Fees', 'No fee statement yet']]) {
+    await portal.locator(`.sp-tabs [data-tab="${tab}"]`).click();
+    await portal.locator(`#spv-${tab}`).waitFor({ state: 'visible' });
+    if (tab === 'Fees') await portal.getByText(marker, { exact: false }).waitFor();
+    ok(`student ${tab.toLowerCase()} tab opens and renders its content`, await portal.locator(`#spv-${tab}`).isVisible() && (await portal.locator(`#spv-${tab}`).innerText()).includes(marker));
+  }
+  await portal.locator('.sp-tabs [data-tab="Home"]').click();
   await portal.setViewportSize({ width: 1280, height: 900 });
   ok('student dashboard fits desktop without horizontal overflow', await portal.locator('.sp').isVisible() && await portal.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await portal.setViewportSize({ width: 390, height: 844 });
@@ -181,6 +193,30 @@ const problems = [];
   });
   ok('public school website header and content use the narrow mobile viewport', siteMobile);
   await mobileSite.context().close();
+  const ownerFees = await page('owner', '#fees');
+  await ownerFees.getByText('Bursars', { exact: true }).waitFor();
+  ok('owner fee page includes bursar management', (await ownerFees.innerText('#app')).includes('Create invite link'));
+  await ownerFees.context().close();
+  const tracking = await page('owner', '#feetrack');
+  const trackingText = await tracking.innerText('#app');
+  ok('owner fee tracking page loads', trackingText.includes('Fee tracking') && !trackingText.includes('Cannot read'), trackingText.slice(0, 400));
+  await tracking.context().close();
+  const ownerAdmin = await page('owner', '#admin');
+  ok('owner dashboard exposes bursar, fee tracking and CBT entry points', await ownerAdmin.locator('#app a[href="#fees"]').count() > 0 && await ownerAdmin.locator('#app a[href="#feetrack"]').count() > 0 && await ownerAdmin.locator('#app a[href="#cbt"]').count() > 0);
+  await ownerAdmin.locator('#app a[href="#cbt"]').first().click();
+  await ownerAdmin.getByRole('heading', { name: 'CBT workspace' }).waitFor();
+  ok('owner can open CBT from the dashboard', ownerAdmin.url().endsWith('#cbt'));
+  await ownerAdmin.context().close();
+  const bursarInvite = await api('POST', 'bursars/invite', { name: 'UI Bursar', email: 'bursar@ui.example' }, 'owner');
+  ok('owner can create a bursar invite', /^[a-f0-9]{48}$/.test(bursarInvite.token));
+  await api('POST', 'bursars/accept', { schoolId: 'ui-school', token: bursarInvite.token }, 'bursar-user');
+  const bursarPage = await page('bursar-user', '#bursar');
+  await bursarPage.getByText('Bursar: UI Bursar', { exact: false }).waitFor();
+  ok('bursar account loads the restricted payment dashboard', (await bursarPage.innerText('#app')).includes('Invoices'));
+  await bursarPage.locator('a[href="#feetrack"]').click();
+  await bursarPage.locator('#feeList').waitFor();
+  ok('bursar can open their fee tracking view', await bursarPage.locator('#feeList').isVisible());
+  await bursarPage.context().close();
   // A school address without the trailing slash is served by the 404 document: the app must still load.
   const before = problems.length, q = await page(null); q.expectErrors = true; // the address itself answers 404
   const bad = []; q.on('response', (x) => { if (x.status() >= 400 && x.url().includes('.js')) bad.push(x.url()); });

@@ -54,7 +54,7 @@
     current = { profile: stProfile, token };
     const { student: s, school, results = [], courses = {} } = stProfile, me = stProfile.about || {}, last = results[0] || {}, subjects = courses.subjects || [];
     const view = (id, html) => `<section class="sp-view" data-view="${id}" id="spv-${id}" role="tabpanel" aria-labelledby="spt-${id}" tabindex="0" ${id === 'Home' ? '' : 'hidden'}>${html}</section>`;
-    const tab = (id, icon, label) => `<button type="button" role="tab" id="spt-${id}" data-tab="${id}" aria-controls="spv-${id}" aria-selected="${id === 'Home'}" tabindex="${id === 'Home' ? '0' : '-1'}">${ic(icon)}<span>${label}</span></button>`;
+    const tab = (id, icon, label) => `<button type="button" role="tab" id="spt-${id}" data-tab="${id}" aria-controls="spv-${id}" aria-selected="${id === 'Home'}" tabindex="${id === 'Home' ? '0' : '-1'}" onclick="spTab('${id}')">${ic(icon)}<span>${label}</span></button>`;
     const stat = (label, value, unit) => `<div><span>${label}</span><b>${esc(value === 0 || value ? value : '—')}<em>${unit}</em></b></div>`;
     const info = (icon, tone, label, value) => `<div class="sp-info"><i class="${tone}">${ic(icon)}</i><span>${label}</span><b>${esc(value || '—')}</b></div>`;
     const high = (icon, tone, label, key) => `<div class="sp-high"><i class="${tone}">${ic(icon)}</i><span>${label}<b>${esc(me[key] || 'Not recorded')}</b></span></div>`;
@@ -109,10 +109,11 @@
   if (classView) R.klass = () => {
     const html = classView();
     const c = S.classes && S.classes[S.kc];
-    if (!c || !html.includes('<h2>Students (')) return html;
+    const roster = '<section class="pn"><div class="pn-h"><h2>Students</h2>';
+    if (!c || !html.includes(roster)) return html;
     const file = c.timetable && typeof c.timetable === 'object' ? c.timetable : null;
     const current = file ? `<p>Current timetable: <a href="${esc(file.url)}" target="_blank" rel="noopener">${esc(file.name || 'Open timetable')}</a></p>` : '<p>No timetable uploaded yet.</p>';
-    return html.replace('<h2>Students (', `<section class="sp-timetable-edit"><h2>Class timetable</h2><p>Upload the school-approved timetable as an image or PDF. The student portal displays this file as read-only.</p>${current}<label for="classTimetableFile">Upload or replace timetable</label><input id="classTimetableFile" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" onchange="govUploadTimetable(this)"></section><h2>Students (`);
+    return html.replace(roster, `<section class="sp-timetable-edit"><h2>Class timetable</h2><p>Upload the school-approved timetable as an image or PDF. The student portal displays this file as read-only.</p>${current}<label for="classTimetableFile">Upload or replace timetable</label><input id="classTimetableFile" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" onchange="govUploadTimetable(this)"></section>${roster}`);
   };
   window.govUploadTimetable = async (input) => {
     const file = input.files && input.files[0], c = S.classes && S.classes[S.kc];

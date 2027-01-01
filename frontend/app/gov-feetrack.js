@@ -1,5 +1,6 @@
 /* Per-student fee tracking for the school owner and the bursar. */
 (() => {
+  if (!PUB.includes('feetrack')) PUB.push('feetrack');
   const h = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
   const naira = (n) => '₦' + Number(n || 0).toLocaleString('en-NG');
   let rows = [];

@@ -135,7 +135,7 @@
   /* =========================================================
      Owner admin
      ========================================================= */
-  const adminNav = (cur) => pnav([['admin', 'Overview', '#admin'], ['crm', 'CRM', '#crm'], ['feecrm', 'Fee follow-up', '#feecrm'], ['feetrack', 'Fee tracking', '#feetrack'], ['analytics', 'Analytics', '#analytics'], ['enquiries', 'Enquiries', '#enquiries']], cur);
+  const adminNav = (cur) => pnav([['admin', 'Overview', '#admin'], ['crm', 'CRM', '#crm'], ['feecrm', 'Fee follow-up', '#feecrm'], ['feetrack', 'Fee tracking', '#feetrack'], ['analytics', 'Analytics', '#analytics'], ['enquiries', 'Enquiries', '#enquiries'], ['cbt', 'CBT', '#cbt']], cur);
 
   R.admin = () => {
     if (!(S.u && S.u.biz)) return R.platform();
@@ -158,6 +158,8 @@
       ['school', 'Classes and results', `${plural(C.length, 'class', 'classes')}, ${plural(stu, 'student', 'students')}`, '#classes'],
       ['team', 'Teachers', `${joined} joined${T.length - joined ? `, ${T.length - joined} invited` : ''}`, '#team'],
       ['money', 'Bursars', 'Invite and manage fee staff in Fees & payments', '#fees'],
+      ['doc', 'CBT workspace', 'Create exams and review student submissions', '#cbt'],
+      ['chart', 'Fee tracking', 'View billed, paid and outstanding fees', '#feetrack'],
       ['globe', 'Public website', u.sitePublished === 1 ? 'Published' : 'Draft, not public yet', '#webed'],
       ['grade', 'Website template', `${esc(u.tpl || 'Classic')}`, '#templates'],
       ['doc', 'Result design', `${esc(u.rt || 'Auto')} layout`, '#rdesign'],
