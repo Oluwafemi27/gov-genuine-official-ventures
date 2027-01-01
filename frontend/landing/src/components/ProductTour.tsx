@@ -56,7 +56,7 @@ function OwnerDashboard() {
   ];
 
   return (
-    <Frame url="govhub.ng/dashboard" caption="Owner dashboard">
+    <Frame url="privateschools.tech/dashboard" caption="Owner dashboard">
       <div className="flex bg-white">
         <aside className="hidden w-[8.5rem] shrink-0 border-r border-ink-100 p-3 sm:block">
           <div className="flex items-center gap-1.5">
@@ -128,7 +128,7 @@ function TeacherScoreSheet() {
   ];
 
   return (
-    <Frame url="govhub.ng/class/jss-2-gold" caption="Teacher score sheet">
+    <Frame url="privateschools.tech/class/jss-2-gold" caption="Teacher score sheet">
       <div className="bg-white p-4">
         <div className="flex items-center justify-between">
           <div>
@@ -168,7 +168,7 @@ function TeacherScoreSheet() {
 /** Public school website, published from the owner's dashboard. */
 function PublicSchoolSite() {
   return (
-    <Frame url="govhub.ng/school/bright-horizon-academy" caption="Public school website">
+    <Frame url="privateschools.tech/school/bright-horizon-academy" caption="Public school website">
       <div className="bg-white">
         <div
           className="px-5 py-6"
@@ -212,7 +212,7 @@ function PublicSchoolSite() {
 /** Student portal, signed in with the name and guardian phone on file. */
 function StudentPortal() {
   return (
-    <Frame url="govhub.ng/student" caption="Student portal">
+    <Frame url="privateschools.tech/student" caption="Student portal">
       <div className="bg-white p-4">
         <div className="flex items-center gap-3">
           <span className="grid h-9 w-9 place-items-center rounded-full bg-turquoise/20 text-[0.7rem] font-bold text-tropical">

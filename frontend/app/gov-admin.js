@@ -135,7 +135,7 @@
   /* =========================================================
      Owner admin
      ========================================================= */
-  const adminNav = (cur) => pnav([['admin', 'Overview', '#admin'], ['crm', 'CRM', '#crm'], ['feecrm', 'Fee follow-up', '#feecrm'], ['analytics', 'Analytics', '#analytics'], ['enquiries', 'Enquiries', '#enquiries']], cur);
+  const adminNav = (cur) => pnav([['admin', 'Overview', '#admin'], ['crm', 'CRM', '#crm'], ['feecrm', 'Fee follow-up', '#feecrm'], ['feetrack', 'Fee tracking', '#feetrack'], ['analytics', 'Analytics', '#analytics'], ['enquiries', 'Enquiries', '#enquiries']], cur);
 
   R.admin = () => {
     if (!(S.u && S.u.biz)) return R.platform();
@@ -163,9 +163,10 @@
       ['pen', 'Signature and stamp', u.sig && u.stampImg ? 'Both added' : u.sig ? 'Stamp not added' : 'Not set up', '#brand'],
       ['profile', 'School details', esc(u.city || 'Name, address and contact'), '#business']
     ];
+    setTimeout(async () => { try { const x = await window.GOVBackend.api('/analytics/visits'), e = g('ownVisits'); if (e) e.textContent = (x.days || x.rows || []).reduce((n, d) => n + (d.views || 0), 0); } catch {} }, 0);
     return PH('Owner admin', { sub: `${esc(u.biz)}. Only you can see and manage these records.`, acts: u.kyc === 'Verified' ? `<span class="pill">${I('check', 14)} GOV Verified</span>` : '' })
       + adminNav('admin')
-      + `<div class="kstrip"><div><b>${C.length}</b><span>Classes</span></div><div><b>${stu}</b><span>Students</span></div><div><b>${C.filter((c) => c.pub).length}</b><span>Published</span></div><div class="${missing ? 'warn' : ''}"><b>${missing}</b><span>Missing parent phone</span></div></div>`
+      + `<div class="kstrip"><div><b id="ownVisits">…</b><span>Website visits (90 days)</span></div><div><b>${C.length}</b><span>Classes</span></div><div><b>${stu}</b><span>Students</span></div><div><b>${C.filter((c) => c.pub).length}</b><span>Published</span></div><div class="${missing ? 'warn' : ''}"><b>${missing}</b><span>Missing parent phone</span></div></div>`
       + `<section class="pn"><h2>Needs attention</h2>${need.length ? `<div class="atl">${need.slice(0, 5).map(row).join('')}</div>` : `<p class="calm2">${I('check', 18)}<span>Nothing needs your attention right now.</span></p>`}</section>`
       + `<section class="pn"><h2>Manage your school</h2><div class="mg">${mg.map((m) => `<a class="mgr" href="${m[3]}"><i>${I(m[0], 20)}</i><div><b>${m[1]}</b><span>${m[2]}</span></div>${I('fwd', 16)}</a>`).join('')}</div></section>`
       + `<section class="pn share"><div><h2>Parents’ result link</h2><p class="mut">Share it so parents can open published results.</p></div><button class="btn o" onclick="shP()">${I('link', 16)} Share link</button></section>`;

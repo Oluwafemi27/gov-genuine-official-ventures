@@ -30,11 +30,31 @@
     });
   };
 
+  /**
+   * Moves along the tab strip with the arrow keys.
+   *
+   * The strip is one tab list, so it behaves like one: the focused tab moves,
+   * and the panel it points at opens with it.
+   */
+  window.spTabKey = (event) => {
+    const tabs = [...document.querySelectorAll('.sp-tabs [role="tab"]')];
+    const index = tabs.indexOf(event.target);
+    if (index < 0) return;
+    const next = event.key === 'Home' ? 0
+      : event.key === 'End' ? tabs.length - 1
+        : event.key === 'ArrowRight' ? (index + 1) % tabs.length
+          : event.key === 'ArrowLeft' ? (index - 1 + tabs.length) % tabs.length : -1;
+    if (next < 0) return;
+    event.preventDefault();
+    tabs[next].focus();
+    spTab(tabs[next].dataset.tab);
+  };
+
   window.GOVPortalShow = (box, stProfile, token) => {
     current = { profile: stProfile, token };
     const { student: s, school, results = [], courses = {} } = stProfile, me = stProfile.about || {}, last = results[0] || {}, subjects = courses.subjects || [];
-    const view = (id, html) => `<div class="sp-view" data-view="${id}" id="spv-${id}" ${id === 'Home' ? '' : 'hidden'}>${html}</div>`;
-    const tab = (id, icon, label) => `<button role="tab" id="spt-${id}" data-tab="${id}" aria-controls="spv-${id}" aria-selected="${id === 'Home'}">${ic(icon)}<span>${label}</span></button>`;
+    const view = (id, html) => `<section class="sp-view" data-view="${id}" id="spv-${id}" role="tabpanel" aria-labelledby="spt-${id}" tabindex="0" ${id === 'Home' ? '' : 'hidden'}>${html}</section>`;
+    const tab = (id, icon, label) => `<button type="button" role="tab" id="spt-${id}" data-tab="${id}" aria-controls="spv-${id}" aria-selected="${id === 'Home'}" tabindex="${id === 'Home' ? '0' : '-1'}">${ic(icon)}<span>${label}</span></button>`;
     const stat = (label, value, unit) => `<div><span>${label}</span><b>${esc(value === 0 || value ? value : '—')}<em>${unit}</em></b></div>`;
     const info = (icon, tone, label, value) => `<div class="sp-info"><i class="${tone}">${ic(icon)}</i><span>${label}</span><b>${esc(value || '—')}</b></div>`;
     const high = (icon, tone, label, key) => `<div class="sp-high"><i class="${tone}">${ic(icon)}</i><span>${label}<b>${esc(me[key] || '')}</b></span><button onclick="spEdit('${key}')">${me[key] ? 'Edit' : 'Add item'}</button></div>`;
@@ -52,7 +72,7 @@
           <p class="sp-meta"><span>${ic('pin')}${esc(me.state || 'State / LGA')}</span><span>${ic('cal')}${esc(me.dob || 'Date of Birth')}</span><span>${ic('flag')}Nigeria</span></p></div></div>
         <div class="sp-actions"><button class="sp-btn f" onclick="spCV()">${ic('down')}<span>Download CV</span></button><details><summary aria-label="More">•••</summary><div><button onclick="spTab('Notices')">School notices</button><button onclick="stSignOut()">Sign out</button></div></details></div>
       </header>
-      <nav class="sp-tabs" role="tablist" aria-label="Portal sections">${TABS.map((t) => tab(t[0], t[1], t[2])).join('')}</nav>
+      <nav class="sp-tabs" role="tablist" aria-label="Portal sections" onkeydown="spTabKey(event)">${TABS.map((t) => tab(t[0], t[1], t[2])).join('')}</nav>
       ${view('Home', `<div id="stPayNote" role="status"></div>
         <div class="sp-stats">${stat('Current Average', last.average, ' / 100')}${stat('Attendance', last.attendance && last.daysOpen ? Math.round(last.attendance / last.daysOpen * 100) : '', ' %')}${stat('Subjects', subjects.length, '')}${stat('Position', last.position, ' / Class')}</div>
       <section class="sp-card">${head('About Me', link(ic('pen') + ' Edit', "spEdit('about')"))}<p class="sp-bio">${esc(me.about || '')}</p><button class="sp-quote" onclick="spEdit('about')"><b>“</b>Add a short bio about the student — hobbies, interests, goals...</button></section>
@@ -69,7 +89,11 @@
       <dialog id="spDialog"></dialog></div>`;
     setTimeout(() => photos('photos'), 0);
   };
-  window.spBack = () => { if (document.querySelector('.sp-view[data-view=Home]').hidden) spTab('Home'); else history.back(); };
+  window.spBack = () => {
+    const active = document.querySelector('.sp-view:not([hidden])')?.dataset.view;
+    if (active && active !== 'Home') return spTab('Home');
+    location.hash = '#site';
+  };
   const NAMES = { about: 'About me', phone: 'Phone number', email: 'Email address', address: 'Home address', guardian: 'Parent / guardian name', state: 'State / LGA', dob: 'Date of birth', achievements: 'Achievements', favourite: 'Favourite subjects', hobbies: 'Hobbies and interests' };
   window.spEdit = (keys) => {
     const me = current.profile.about || {}, d = $('spDialog');
@@ -109,7 +133,7 @@
       const add = (label) => `<label class="sp-tile">${label}<input type="file" accept="image/*" hidden onchange="spAddPhoto(this)"></label>`;
       while (tiles.length < 3) tiles.push(add('Add Photo'));
       $('spPhotos').innerHTML = tiles.map((t, i) => i < 3 ? t : t.replace('sp-tile', 'sp-tile sp-extra')).join('') + (list.length < 6 ? add('+<br>Add More') : '');
-      const face = list.find((x) => x.status === 'approved'); if (face) $('spAvatar').innerHTML = `<img src="${esc(face.data)}" alt="">`;
+      const face = list.find((x) => x.status === 'approved'); if (face) $('spAvatar').innerHTML = `<img src="${esc(face.data)}" alt="Student profile photo">`;
     } catch (e) { note.textContent = e.message; }
   }
   window.spRemovePhoto = (id) => photos('photo-remove', { id });
@@ -146,7 +170,10 @@
     $('spDialog').querySelectorAll('[data-k]').forEach((el) => { body[el.dataset.k] = el.value; });
     try {
       current.profile.about = (await stApi('about', body)).about;
-      window.GOVPortalShow($('stBox'), current.profile, current.token); setTimeout(() => window.stFees && stFees(), 0);
+      const activeTab = document.querySelector('.sp-view:not([hidden])')?.dataset.view || 'Home';
+      window.GOVPortalShow($('stBox'), current.profile, current.token);
+      spTab(activeTab);
+      setTimeout(() => window.stFees && stFees(), 0);
     } catch (e) { $('spSaved').textContent = e.message; }
   };
   const cvLines = () => {

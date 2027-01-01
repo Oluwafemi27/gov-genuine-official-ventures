@@ -155,7 +155,7 @@
   css.textContent = `
 body:has(.sp-me) #app{min-height:0!important;padding-bottom:0!important}
 body:has(.sp-me) main{padding-bottom:8px!important}
-body:has(.sp-me) #foot{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:2px 20px;margin:0!important;padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px))!important;border-top:1px solid var(--line);line-height:1.4;font-size:13px;text-align:center}
+body:has(.sp-me) #foot{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:2px 20px;width:100%;max-width:1320px;margin:0 auto!important;padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px))!important;border-top:1px solid var(--line);line-height:1.4;font-size:13px;text-align:center}
 body:has(.sp-me) #foot a{margin:0;padding:4px 0;min-height:0}
 body:has(.sp-me) #foot span{margin:0}`;
   document.head.append(css);
