@@ -203,6 +203,7 @@
     } catch (e) { if (e.name !== 'AbortError') alertT('Sharing is not available on this device.'); }
   };
 
+  window.spSeoRebuild = async (btn) => { btn.disabled = true; btn.textContent = 'Rebuilding...'; try { const r = await window.GOVPost('/platform/seo/rebuild', {}); alert(`SEO rebuilt. Schools scanned: ${r.schools}. Eligible pages in sitemap: ${r.eligible}.`); } catch (e) { alert(e.message); } btn.disabled = false; btn.textContent = 'Rebuild SEO files'; };
   let data;
   window.spSearch = (q) => {
     const list = data.schools.filter((x) => `${x.school} ${x.id}`.toLowerCase().includes(q.toLowerCase()));
@@ -213,7 +214,7 @@
     try {
       data = await window.GOVApi('/platform/overview'); const t = data.totals;
       el.innerHTML = `<div class="sp-grid">${stat('Schools registered', t.schools)}${stat('Total users', t.users)}${stat('Students', t.students)}${stat('Staff', t.staff)}${stat('Classes', t.classes)}${stat('Verified schools', t.verified)}${stat('Awaiting verification', t.pending)}${stat('Parent contacts', t.parents)}${stat('Published classes', t.publishedClasses)}${stat('CBT tests', t.cbtTests)}${stat('Page views, 30 days', t.views30)}</div>
-        <section class="sp-card"><h3>Recent activity</h3><div id="spLog">Loading…</div></section>
+        <section class="sp-card"><h3>SEO files</h3><p><small>Regenerates sitemap.xml, robots.txt and every eligible school page.</small></p><button type="button" onclick="spSeoRebuild(this)">Rebuild SEO files</button></section><section class="sp-card"><h3>Recent activity</h3><div id="spLog">Loading…</div></section>
         <section class="sp-card"><h3>Schools</h3><input type="search" aria-label="Search schools" placeholder="Search schools" oninput="spSearch(this.value)"><div class="sp-scroll"><table><thead><tr><th>School</th><th>Students</th><th>Staff</th><th>Classes</th><th>Status</th><th>Updated</th></tr></thead><tbody id="spRows"></tbody></table></div></section>
         <small>Total users counts school owners, staff and students.</small>`;
       spSearch('');
