@@ -391,6 +391,7 @@ function createService({ db, env, sms, blobs, didit, seo, pdfText, ocr, email, p
     await sendSchoolUpdate(record, body.decision === 'approved' ? 'Your school is now GOV Verified' : `Verification rejected: ${reason}`, user.sub);
     return { ok: true };
   });
+  add('POST', 'platform/seo/rebuild', 'user', async ({ user }) => { needPlatform(user); if (!seo) fail(503, 'SEO not configured'); return seo.rebuildAll(); });
   add('GET', 'platform/overview', 'user', async ({ user }) => {
     needPlatform(user);
     const schools = (await db.find({ type: 'school' })).map((r) => {
